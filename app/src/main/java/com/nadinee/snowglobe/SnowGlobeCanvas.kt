@@ -180,19 +180,29 @@ private fun DrawScope.drawDomeInteriorBackground() {
 
 private fun DrawScope.drawSnowGround() {
     val backHill = Path().apply {
-        moveTo(CX - DOME_RADIUS - 10f, CY + 125f)
-        quadraticTo(CX - 110f, CY + 78f, CX, CY + 106f)
-        quadraticTo(CX + 130f, CY + 132f, CX + DOME_RADIUS + 10f, CY + 95f)
+        moveTo(CX - DOME_RADIUS - 10f, CY + 116f)
+        quadraticTo(CX - 115f, CY + 68f, CX, CY + 96f)
+        quadraticTo(CX + 130f, CY + 122f, CX + DOME_RADIUS + 10f, CY + 86f)
         lineTo(CX + DOME_RADIUS + 10f, CY + DOME_RADIUS + 10f)
         lineTo(CX - DOME_RADIUS - 10f, CY + DOME_RADIUS + 10f)
         close()
     }
-    drawPath(path = backHill, color = Color(0xFFCFE4F7))
+    drawPath(path = backHill, color = Color(0xFFC9E0F5))
+
+    val midHill = Path().apply {
+        moveTo(CX - DOME_RADIUS - 10f, CY + 132f)
+        quadraticTo(CX - 55f, CY + 94f, CX + 75f, CY + 112f)
+        quadraticTo(CX + 175f, CY + 124f, CX + DOME_RADIUS + 10f, CY + 104f)
+        lineTo(CX + DOME_RADIUS + 10f, CY + DOME_RADIUS + 10f)
+        lineTo(CX - DOME_RADIUS - 10f, CY + DOME_RADIUS + 10f)
+        close()
+    }
+    drawPath(path = midHill, color = Color(0xFFE3F2FD))
 
     val frontSnow = Path().apply {
-        moveTo(CX - DOME_RADIUS - 10f, CY + 145f)
-        quadraticTo(CX - 90f, CY + 108f, CX + 15f, CY + 124f)
-        quadraticTo(CX + 140f, CY + 142f, CX + DOME_RADIUS + 10f, CY + 122f)
+        moveTo(CX - DOME_RADIUS - 10f, CY + 138f)
+        quadraticTo(CX - 90f, CY + 102f, CX + 15f, CY + 118f)
+        quadraticTo(CX + 140f, CY + 136f, CX + DOME_RADIUS + 10f, CY + 114f)
         lineTo(CX + DOME_RADIUS + 10f, CY + DOME_RADIUS + 10f)
         lineTo(CX - DOME_RADIUS - 10f, CY + DOME_RADIUS + 10f)
         close()
@@ -201,14 +211,27 @@ private fun DrawScope.drawSnowGround() {
         path = frontSnow,
         brush = Brush.verticalGradient(
             colorStops = arrayOf(
-                0.0f to Color(0xFFF4FAFF),
+                0.0f to Color(0xFFF7FBFF),
                 0.55f to Color(0xFFDCEEFB),
                 1.0f to Color(0xFFA9CCE8),
             ),
-            startY = CY + 95f,
+            startY = CY + 90f,
             endY = CY + DOME_RADIUS,
         ),
     )
+
+    // Лёгкий блеск на поверхности сугробов
+    val sparkles = listOf(
+        Offset(CX - 145f, CY + 146f) to 2.2f,
+        Offset(CX - 78f, CY + 132f) to 1.8f,
+        Offset(CX + 62f, CY + 142f) to 2.4f,
+        Offset(CX + 138f, CY + 156f) to 1.9f,
+        Offset(CX - 30f, CY + 166f) to 2.0f,
+        Offset(CX + 105f, CY + 174f) to 1.7f,
+    )
+    for ((pos, r) in sparkles) {
+        drawCircle(color = Color.White.copy(alpha = 0.8f), radius = r, center = pos)
+    }
 }
 
 private fun DrawScope.drawChristmasTree(tx: Float, ty: Float, treeScale: Float) {
@@ -241,11 +264,11 @@ private fun DrawScope.drawChristmasTree(tx: Float, ty: Float, treeScale: Float) 
 
             val snowCap = Path().apply {
                 moveTo(0f, y - h)
-                lineTo(-w * 0.34f, y - h + h * 0.36f)
-                quadraticTo(0f, y - h + h * 0.44f, w * 0.34f, y - h + h * 0.36f)
+                lineTo(-w * 0.42f, y - h + h * 0.42f)
+                quadraticTo(0f, y - h + h * 0.50f, w * 0.42f, y - h + h * 0.42f)
                 close()
             }
-            drawPath(path = snowCap, color = Color(0xD9F0F9FF))
+            drawPath(path = snowCap, color = Color(0xEBF2FAFF))
         }
 
         // Тёплая звезда на верхушке
@@ -382,6 +405,13 @@ private fun DrawScope.drawSnowParticles(
     for (i in particles.indices) {
         val p = particles[i]
         val alpha = min(1f, p.alpha + intensity * 0.15f)
+        if (p.depth >= 0.72f) {
+            drawCircle(
+                color = Color(0xFFF4FAFF).copy(alpha = alpha * 0.22f),
+                radius = p.radius * 1.75f,
+                center = Offset(p.x, p.y),
+            )
+        }
         drawCircle(
             color = Color(0xFFF4FAFF).copy(alpha = alpha),
             radius = p.radius,

@@ -29,12 +29,12 @@ data class SnowParticle(
 
         fun create(randomY: Boolean, random: Random = Random): SnowParticle {
             val depth = random.nextFloat() // 0 = далеко/мелкая, 1 = близко/крупная
-            val radius = 1.4f + depth * 3.4f
-            val baseSpeedY = 26f + depth * 48f
-            val driftAmp = 10f + (1f - depth) * 14f
-            val driftFreq = 0.8f + random.nextFloat() * 1.1f
+            val radius = 1.2f + depth * 4.2f
+            val baseSpeedY = 24f + depth * 52f
+            val driftAmp = 10f + (1f - depth) * 15f
+            val driftFreq = 0.8f + random.nextFloat() * 1.15f
             val phase = random.nextFloat() * (2f * PI.toFloat())
-            val alpha = 0.42f + depth * 0.55f
+            val alpha = 0.38f + depth * 0.58f
 
             val x = DOME_CENTER_X + (random.nextFloat() * 2f - 1f) * (DOME_RADIUS - 14f)
             val y = if (randomY) {

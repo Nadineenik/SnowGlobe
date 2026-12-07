@@ -181,7 +181,7 @@ class SnowfallState(
     }
 
     companion object {
-        const val PARTICLE_COUNT = 135
+        const val PARTICLE_COUNT = 260
         const val BURST_RAMP_MS = 220
         const val BURST_HOLD_MS = 1800L
         const val BURST_DECAY_MS = 2800
