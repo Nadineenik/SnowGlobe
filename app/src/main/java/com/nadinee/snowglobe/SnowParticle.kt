@@ -4,12 +4,13 @@ import kotlin.math.PI
 import kotlin.random.Random
 
 /**
- * Модель снежинки с двумерной скоростью [vx], [vy] для реалистичной инерции
- * и завихрений при встряхивании шара.
+ * Модель снежинки с двумерной скоростью [vx], [vy] и глубиной [z] (-1..1)
+ * для объёмного вращения, инерции и завихрений внутри шара.
  */
 data class SnowParticle(
     var x: Float,
     var y: Float,
+    var z: Float,
     var vx: Float,
     var vy: Float,
     val radius: Float,
@@ -35,6 +36,7 @@ data class SnowParticle(
             val driftFreq = 0.8f + random.nextFloat() * 1.15f
             val phase = random.nextFloat() * (2f * PI.toFloat())
             val alpha = 0.38f + depth * 0.58f
+            val z = (depth - 0.5f) * 2f
 
             val x = DOME_CENTER_X + (random.nextFloat() * 2f - 1f) * (DOME_RADIUS - 14f)
             val y = if (randomY) {
@@ -46,6 +48,7 @@ data class SnowParticle(
             return SnowParticle(
                 x = x,
                 y = y,
+                z = z,
                 vx = 0f,
                 vy = baseSpeedY,
                 radius = radius,

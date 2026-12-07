@@ -26,14 +26,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Управляет 2D-физикой снежинок в жидкости внутри купола,
- * реакцией на нажатие и реалистичным перемешиванием при тряске телефона.
+ * Управляет 2D/3D-физикой снежинок в жидкости, вращением шара жестом,
+ * реакцией на нажатие и встряхиванием телефона через акселерометр.
  */
 @Stable
 class SnowfallState(
@@ -51,10 +54,19 @@ class SnowfallState(
     var frameTick by mutableLongStateOf(0L)
         private set
 
+    // Угол поворота шара вокруг вертикальной оси (в радианах) и инерция вращения
+    var yawRadians by mutableFloatStateOf(0f)
+        internal set
+
+    var rollDegrees by mutableFloatStateOf(0f)
+        internal set
+
     // Горизонтальный наклон телефона (-0.45..0.45) для естественного сноса снежинок
     var tiltX by mutableFloatStateOf(0f)
         internal set
 
+    private var yawVelocity = 0f
+    private var isDragging = false
     private var swirlDirection = 1f
 
     fun triggerBurst() {
@@ -66,6 +78,53 @@ class SnowfallState(
         )
         burstVersion += 1L
         isBurstActive = true
+    }
+
+    /**
+     * Вызывается при горизонтальном перетаскивании шара пальцем.
+     */
+    fun onSpinDrag(deltaPixelsX: Float, canvasWidthPx: Float) {
+        if (canvasWidthPx <= 0f) return
+        isDragging = true
+        val deltaYaw = (deltaPixelsX / canvasWidthPx) * (PI.toFloat() * 1.45f)
+        applyRotationDelta(deltaYaw, impartSwirl = true)
+        yawVelocity = (deltaYaw * 48f).coerceIn(-10f, 10f)
+    }
+
+    fun onSpinEnd() {
+        isDragging = false
+        if (abs(yawVelocity) > 1.2f) {
+            burstVersion += 1L
+            isBurstActive = true
+        }
+    }
+
+    private fun applyRotationDelta(deltaYaw: Float, impartSwirl: Boolean) {
+        yawRadians += deltaYaw
+        if (yawRadians > PI.toFloat()) yawRadians -= 2f * PI.toFloat()
+        if (yawRadians < -PI.toFloat()) yawRadians += 2f * PI.toFloat()
+
+        val cx = SnowParticle.DOME_CENTER_X
+        val maxDepthX = SnowParticle.DOME_RADIUS - 22f
+        val cosD = cos(deltaYaw)
+        val sinD = sin(deltaYaw)
+
+        for (i in particles.indices) {
+            val p = particles[i]
+            val relX = p.x - cx
+            val relZ = p.z * maxDepthX
+
+            val newRelX = relX * cosD + relZ * sinD
+            val newRelZ = -relX * sinD + relZ * cosD
+
+            p.x = cx + newRelX
+            p.z = (newRelZ / maxDepthX).coerceIn(-1f, 1f)
+
+            if (impartSwirl) {
+                p.vx = (p.vx + deltaYaw * (180f + p.z * 90f)).coerceIn(-MAX_VELOCITY, MAX_VELOCITY)
+                p.vy = (p.vy - abs(deltaYaw) * 60f).coerceIn(-MAX_VELOCITY, MAX_VELOCITY)
+            }
+        }
     }
 
     /**
@@ -82,7 +141,6 @@ class SnowfallState(
 
         val normalized = ((magnitude - SHAKE_THRESHOLD) / 14f).coerceIn(0.15f, 1.8f)
 
-        // В экранных координатах: наклон/толчок вправо даёт положительный X, вверх — отрицательный Y
         val impulseX = (-linearAccelX * 34f).coerceIn(-520f, 520f)
         val impulseY = (linearAccelY * 34f - normalized * 140f).coerceIn(-580f, 380f)
 
@@ -113,7 +171,6 @@ class SnowfallState(
             val dy = p.y - cy
             val dist = hypot(dx, dy).coerceAtLeast(12f)
 
-            // Тангенциальный вектор завихрения внутри шара
             val tx = (-dy / dist) * swirlDirection
             val ty = (dx / dist) * swirlDirection
 
@@ -129,6 +186,19 @@ class SnowfallState(
     }
 
     internal fun advanceParticles(dtSeconds: Float, elapsedSeconds: Float) {
+        // Инерция вращения шара после того, как пользователь отпустил палец
+        if (!isDragging && abs(yawVelocity) > 0.01f) {
+            val stepYaw = yawVelocity * dtSeconds
+            applyRotationDelta(stepYaw, impartSwirl = false)
+            yawVelocity *= (1f - min(0.95f, 2.8f * dtSeconds))
+        } else if (!isDragging) {
+            yawVelocity = 0f
+        }
+
+        // Лёгкий живой наклон шара в сторону вращения
+        val targetRoll = (yawVelocity * 0.7f).coerceIn(-4.5f, 4.5f)
+        rollDegrees += (targetRoll - rollDegrees) * min(1f, 8f * dtSeconds)
+
         val intensity = burstIntensity.value
         val cx = SnowParticle.DOME_CENTER_X
         val cy = SnowParticle.DOME_CENTER_Y
@@ -142,7 +212,6 @@ class SnowfallState(
                     p.driftAmp * (1f + intensity * 0.75f)
             val targetVx = flutter + tiltX * (70f + p.depth * 55f)
 
-            // Вязкое сопротивление жидкости плавно гасит импульс встряхивания
             val dampX = min(1f, LIQUID_DRAG * dtSeconds)
             val dampY = min(1f, LIQUID_DRAG * 0.85f * dtSeconds)
             p.vx += (targetVx - p.vx) * dampX
@@ -151,15 +220,14 @@ class SnowfallState(
             p.x += p.vx * dtSeconds
             p.y += p.vy * dtSeconds
 
-            // Плавный перенос снежинок, опустившихся ниже основания купола
             if (p.vy > 0f && p.y > cy + domeR + 12f) {
                 p.y = cy - domeR - 10f - Random.nextFloat() * 18f
                 p.x = cx + (Random.nextFloat() * 2f - 1f) * (domeR - 18f)
+                p.z = (Random.nextFloat() * 2f - 1f)
                 p.vx *= 0.35f
                 continue
             }
 
-            // Мягкое отражение от внутренних стенок стеклянного купола при сильной тряске
             val dx = p.x - cx
             val dy = p.y - cy
             val dist = hypot(dx, dy)
@@ -200,7 +268,6 @@ fun rememberSnowfallAnimation(): SnowfallState {
         SnowfallState(list)
     }
 
-    // Непрерывный цикл обновления 2D-физики частиц по кадрам дисплея
     LaunchedEffect(state) {
         var lastNanos = withFrameNanos { it }
         val startNanos = lastNanos
@@ -214,10 +281,8 @@ fun rememberSnowfallAnimation(): SnowfallState {
         }
     }
 
-    // Отслеживание тряски и наклона телефона через акселерометр с учётом жизненного цикла
     ShakeSensorEffect(snowfallState = state)
 
-    // Плавное затухание усиленного режима после нажатия или встряхивания
     LaunchedEffect(state.burstVersion) {
         if (state.burstVersion == 0L) return@LaunchedEffect
 
@@ -278,7 +343,6 @@ private fun ShakeSensorEffect(snowfallState: SnowfallState) {
                     return
                 }
 
-                // Фильтр нижних частот для выделения гравитации и линейного ускорения тряски
                 val alpha = 0.8f
                 gravity[0] = alpha * gravity[0] + (1f - alpha) * ax
                 gravity[1] = alpha * gravity[1] + (1f - alpha) * ay
@@ -342,7 +406,7 @@ private fun ShakeSensorEffect(snowfallState: SnowfallState) {
     }
 }
 
-private tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this) {
+internal tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this) {
     is LifecycleOwner -> this
     is ContextWrapper -> baseContext.findLifecycleOwner()
     else -> null

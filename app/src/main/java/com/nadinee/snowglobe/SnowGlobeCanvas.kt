@@ -1,7 +1,7 @@
 package com.nadinee.snowglobe
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -27,14 +28,31 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 private const val W = SnowParticle.LOGICAL_WIDTH
 private const val H = SnowParticle.LOGICAL_HEIGHT
 private const val CX = SnowParticle.DOME_CENTER_X
 private const val CY = SnowParticle.DOME_CENTER_Y
 private const val DOME_RADIUS = SnowParticle.DOME_RADIUS
+
+private enum class ScenePropType {
+    TREE,
+    BACK_TREE_WITH_LANTERN,
+    SNOWMAN,
+}
+
+private data class ProjectedProp(
+    val type: ScenePropType,
+    val screenX: Float,
+    val screenY: Float,
+    val rz: Float,
+    val scale: Float,
+)
 
 @Composable
 fun SnowGlobeCanvas(
@@ -48,40 +66,82 @@ fun SnowGlobeCanvas(
             .aspectRatio(W / H)
             .semantics {
                 role = Role.Button
-                contentDescription = "Снежный шар. Нажмите, чтобы усилить снегопад."
+                contentDescription = "Снежный шар. Нажмите, встряхните или покрутите его."
                 onClick {
                     snowfallState.triggerBurst()
                     true
                 }
             }
             .pointerInput(snowfallState) {
-                detectTapGestures { tapOffset ->
-                    val scaleX = W / size.width.toFloat()
-                    val scaleY = H / size.height.toFloat()
-                    val px = tapOffset.x * scaleX
-                    val py = tapOffset.y * scaleY
+                val touchSlop = viewConfiguration.touchSlop
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val scaleX = W / size.width.toFloat()
+                        val scaleY = H / size.height.toFloat()
+                        val startPx = down.position.x * scaleX
+                        val startPy = down.position.y * scaleY
 
-                    val distFromDome = hypot(px - CX, py - CY)
-                    val inPedestal = py >= CY + DOME_RADIUS * 0.65f &&
-                            py <= H - 40f &&
-                            abs(px - CX) <= 230f
+                        val distFromDome = hypot(startPx - CX, startPy - CY)
+                        val inPedestal = startPy >= CY + DOME_RADIUS * 0.65f &&
+                                startPy <= H - 40f &&
+                                abs(startPx - CX) <= 230f
 
-                    if (distFromDome <= DOME_RADIUS + 24f || inPedestal) {
-                        snowfallState.triggerBurst()
+                        if (distFromDome > DOME_RADIUS + 24f && !inPedestal) {
+                            continue
+                        }
+
+                        var totalDragX = 0f
+                        var totalDragY = 0f
+                        var isDragging = false
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+
+                            if (!change.pressed) {
+                                if (isDragging) {
+                                    snowfallState.onSpinEnd()
+                                } else {
+                                    snowfallState.triggerBurst()
+                                }
+                                break
+                            }
+
+                            val delta = change.positionChange()
+                            totalDragX += delta.x
+                            totalDragY += delta.y
+
+                            if (!isDragging && hypot(totalDragX, totalDragY) > touchSlop) {
+                                isDragging = true
+                            }
+
+                            if (isDragging) {
+                                change.consume()
+                                snowfallState.onSpinDrag(
+                                    deltaPixelsX = delta.x,
+                                    canvasWidthPx = size.width.toFloat(),
+                                )
+                            }
+                        }
                     }
                 }
             },
     ) {
-        // Читаем frameTick, чтобы Canvas перерисовывался на каждом кадре
         snowfallState.frameTick
 
         val scale = min(size.width / W, size.height / H)
         val offsetX = (size.width - W * scale) / 2f
         val offsetY = (size.height - H * scale) / 2f
 
+        val yaw = snowfallState.yawRadians
+        val cosYaw = cos(yaw)
+        val sinYaw = sin(yaw)
+
         withTransform({
             translate(left = offsetX, top = offsetY)
             scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+            rotate(degrees = snowfallState.rollDegrees, pivot = Offset(CX, CY))
         }) {
             drawOuterGlow()
             drawPedestalShadow()
@@ -90,13 +150,40 @@ fun SnowGlobeCanvas(
                 addOval(Rect(CX - DOME_RADIUS, CY - DOME_RADIUS, CX + DOME_RADIUS, CY + DOME_RADIUS))
             }
 
-            // Строгое ограничение сцены и снегопада границами стеклянного купола
             clipPath(domeClipPath) {
-                drawDomeInteriorBackground()
-                drawSnowGround()
-                drawChristmasTree(tx = CX - 132f, ty = CY + 102f, treeScale = 0.92f)
-                drawChristmasTree(tx = CX + 128f, ty = CY + 108f, treeScale = 0.84f)
-                drawSnowman(sx = CX - 4f, sy = CY + 88f)
+                drawDomeInteriorBackground(sinYaw = sinYaw)
+                drawSnowGround(sinYaw = sinYaw)
+
+                // Проецируем и сортируем объекты по глубине rz, чтобы при повороте они заходили друг за друга
+                val props = listOf(
+                    projectProp(ScenePropType.TREE, lx = -132f, lz = 18f, baseScale = 0.92f, cosYaw = cosYaw, sinYaw = sinYaw),
+                    projectProp(ScenePropType.TREE, lx = 128f, lz = -8f, baseScale = 0.84f, cosYaw = cosYaw, sinYaw = sinYaw),
+                    projectProp(ScenePropType.BACK_TREE_WITH_LANTERN, lx = 0f, lz = -125f, baseScale = 0.72f, cosYaw = cosYaw, sinYaw = sinYaw),
+                    projectProp(ScenePropType.SNOWMAN, lx = -4f, lz = 16f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
+                ).sortedBy { it.rz }
+
+                for (prop in props) {
+                    when (prop.type) {
+                        ScenePropType.TREE -> drawChristmasTree(
+                            tx = prop.screenX,
+                            ty = prop.screenY + 12f * prop.scale,
+                            treeScale = prop.scale,
+                        )
+                        ScenePropType.BACK_TREE_WITH_LANTERN -> drawBackTreeAndLantern(
+                            tx = prop.screenX,
+                            ty = prop.screenY + 10f * prop.scale,
+                            treeScale = prop.scale,
+                        )
+                        ScenePropType.SNOWMAN -> drawSnowman(
+                            sx = prop.screenX,
+                            sy = prop.screenY,
+                            snowmanScale = prop.scale,
+                            facingCos = cosYaw,
+                            facingSin = sinYaw,
+                        )
+                    }
+                }
+
                 drawSnowParticles(
                     particles = snowfallState.particles,
                     intensity = snowfallState.burstIntensity.value,
@@ -104,9 +191,29 @@ fun SnowGlobeCanvas(
             }
 
             drawGlassDomeOverlay(shimmerAlpha = snowfallState.glassShimmer.value)
-            drawPedestal()
+            drawPedestal(cosYaw = cosYaw, sinYaw = sinYaw)
         }
     }
+}
+
+private fun projectProp(
+    type: ScenePropType,
+    lx: Float,
+    lz: Float,
+    baseScale: Float,
+    cosYaw: Float,
+    sinYaw: Float,
+): ProjectedProp {
+    val rx = lx * cosYaw + lz * sinYaw
+    val rz = -lx * sinYaw + lz * cosYaw
+    val persp = (1f + rz / 680f).coerceIn(0.78f, 1.20f)
+    return ProjectedProp(
+        type = type,
+        screenX = CX + rx,
+        screenY = CY + 88f + (rz / 135f) * 14f,
+        rz = rz,
+        scale = baseScale * persp,
+    )
 }
 
 private fun DrawScope.drawOuterGlow() {
@@ -146,7 +253,7 @@ private fun DrawScope.drawPedestalShadow() {
     }
 }
 
-private fun DrawScope.drawDomeInteriorBackground() {
+private fun DrawScope.drawDomeInteriorBackground(sinYaw: Float) {
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
@@ -154,20 +261,21 @@ private fun DrawScope.drawDomeInteriorBackground() {
                 0.55f to Color(0xFF132436),
                 1.0f to Color(0xFF0B1622),
             ),
-            center = Offset(CX - 40f, CY - 80f),
+            center = Offset(CX - 40f + sinYaw * 18f, CY - 80f),
             radius = DOME_RADIUS,
         ),
         radius = DOME_RADIUS,
         center = Offset(CX, CY),
     )
 
+    val shift = sinYaw * 34f
     val stars = listOf(
-        Triple(Offset(CX - 135f, CY - 130f), 1.8f, 0.65f),
-        Triple(Offset(CX + 120f, CY - 145f), 2.0f, 0.70f),
-        Triple(Offset(CX - 45f, CY - 195f), 1.5f, 0.50f),
-        Triple(Offset(CX + 55f, CY - 175f), 1.4f, 0.55f),
-        Triple(Offset(CX - 175f, CY - 45f), 1.6f, 0.45f),
-        Triple(Offset(CX + 180f, CY - 55f), 1.7f, 0.50f),
+        Triple(Offset(CX - 135f + shift, CY - 130f), 1.8f, 0.65f),
+        Triple(Offset(CX + 120f + shift, CY - 145f), 2.0f, 0.70f),
+        Triple(Offset(CX - 45f + shift, CY - 195f), 1.5f, 0.50f),
+        Triple(Offset(CX + 55f + shift, CY - 175f), 1.4f, 0.55f),
+        Triple(Offset(CX - 175f + shift, CY - 45f), 1.6f, 0.45f),
+        Triple(Offset(CX + 180f + shift, CY - 55f), 1.7f, 0.50f),
     )
     for ((pos, radius, alpha) in stars) {
         drawCircle(
@@ -178,11 +286,13 @@ private fun DrawScope.drawDomeInteriorBackground() {
     }
 }
 
-private fun DrawScope.drawSnowGround() {
+private fun DrawScope.drawSnowGround(sinYaw: Float) {
+    val parallax = sinYaw * 24f
+
     val backHill = Path().apply {
         moveTo(CX - DOME_RADIUS - 10f, CY + 116f)
-        quadraticTo(CX - 115f, CY + 68f, CX, CY + 96f)
-        quadraticTo(CX + 130f, CY + 122f, CX + DOME_RADIUS + 10f, CY + 86f)
+        quadraticTo(CX - 115f + parallax * 0.6f, CY + 68f, CX + parallax * 0.4f, CY + 96f)
+        quadraticTo(CX + 130f + parallax * 0.6f, CY + 122f, CX + DOME_RADIUS + 10f, CY + 86f)
         lineTo(CX + DOME_RADIUS + 10f, CY + DOME_RADIUS + 10f)
         lineTo(CX - DOME_RADIUS - 10f, CY + DOME_RADIUS + 10f)
         close()
@@ -191,8 +301,8 @@ private fun DrawScope.drawSnowGround() {
 
     val midHill = Path().apply {
         moveTo(CX - DOME_RADIUS - 10f, CY + 132f)
-        quadraticTo(CX - 55f, CY + 94f, CX + 75f, CY + 112f)
-        quadraticTo(CX + 175f, CY + 124f, CX + DOME_RADIUS + 10f, CY + 104f)
+        quadraticTo(CX - 55f + parallax, CY + 94f, CX + 75f + parallax * 0.8f, CY + 112f)
+        quadraticTo(CX + 175f + parallax, CY + 124f, CX + DOME_RADIUS + 10f, CY + 104f)
         lineTo(CX + DOME_RADIUS + 10f, CY + DOME_RADIUS + 10f)
         lineTo(CX - DOME_RADIUS - 10f, CY + DOME_RADIUS + 10f)
         close()
@@ -201,8 +311,8 @@ private fun DrawScope.drawSnowGround() {
 
     val frontSnow = Path().apply {
         moveTo(CX - DOME_RADIUS - 10f, CY + 138f)
-        quadraticTo(CX - 90f, CY + 102f, CX + 15f, CY + 118f)
-        quadraticTo(CX + 140f, CY + 136f, CX + DOME_RADIUS + 10f, CY + 114f)
+        quadraticTo(CX - 90f - parallax * 0.8f, CY + 102f, CX + 15f - parallax * 0.6f, CY + 118f)
+        quadraticTo(CX + 140f - parallax * 0.8f, CY + 136f, CX + DOME_RADIUS + 10f, CY + 114f)
         lineTo(CX + DOME_RADIUS + 10f, CY + DOME_RADIUS + 10f)
         lineTo(CX - DOME_RADIUS - 10f, CY + DOME_RADIUS + 10f)
         close()
@@ -220,14 +330,13 @@ private fun DrawScope.drawSnowGround() {
         ),
     )
 
-    // Лёгкий блеск на поверхности сугробов
     val sparkles = listOf(
-        Offset(CX - 145f, CY + 146f) to 2.2f,
-        Offset(CX - 78f, CY + 132f) to 1.8f,
-        Offset(CX + 62f, CY + 142f) to 2.4f,
-        Offset(CX + 138f, CY + 156f) to 1.9f,
-        Offset(CX - 30f, CY + 166f) to 2.0f,
-        Offset(CX + 105f, CY + 174f) to 1.7f,
+        Offset(CX - 145f - parallax * 0.5f, CY + 146f) to 2.2f,
+        Offset(CX - 78f - parallax * 0.5f, CY + 132f) to 1.8f,
+        Offset(CX + 62f - parallax * 0.5f, CY + 142f) to 2.4f,
+        Offset(CX + 138f - parallax * 0.5f, CY + 156f) to 1.9f,
+        Offset(CX - 30f - parallax * 0.5f, CY + 166f) to 2.0f,
+        Offset(CX + 105f - parallax * 0.5f, CY + 174f) to 1.7f,
     )
     for ((pos, r) in sparkles) {
         drawCircle(color = Color.White.copy(alpha = 0.8f), radius = r, center = pos)
@@ -239,7 +348,6 @@ private fun DrawScope.drawChristmasTree(tx: Float, ty: Float, treeScale: Float) 
         translate(left = tx, top = ty)
         scale(scaleX = treeScale, scaleY = treeScale, pivot = Offset.Zero)
     }) {
-        // Ствол
         drawRect(
             color = Color(0xFF4E3422),
             topLeft = Offset(-10f, 0f),
@@ -271,14 +379,12 @@ private fun DrawScope.drawChristmasTree(tx: Float, ty: Float, treeScale: Float) 
             drawPath(path = snowCap, color = Color(0xEBF2FAFF))
         }
 
-        // Тёплая звезда на верхушке
         drawCircle(
             color = Color(0xFFF0BD81),
             radius = 6f,
             center = Offset(0f, -143f),
         )
 
-        // Ёлочные украшения
         val ornaments = listOf(
             Offset(-22f, -28f) to Color(0xFFF0BD81),
             Offset(24f, -22f) to Color(0xFFE87A24),
@@ -291,11 +397,61 @@ private fun DrawScope.drawChristmasTree(tx: Float, ty: Float, treeScale: Float) 
     }
 }
 
-private fun DrawScope.drawSnowman(sx: Float, sy: Float) {
+private fun DrawScope.drawBackTreeAndLantern(tx: Float, ty: Float, treeScale: Float) {
+    drawChristmasTree(tx = tx - 20f * treeScale, ty = ty, treeScale = treeScale)
+
+    // Уютный тёплый фонарик на обратной стороне зимней композиции
+    withTransform({
+        translate(left = tx + 42f * treeScale, top = ty + 8f * treeScale)
+        scale(scaleX = treeScale, scaleY = treeScale, pivot = Offset.Zero)
+    }) {
+        // Тёплое свечение фонаря
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0x88F0BD81),
+                    0.5f to Color(0x33E87A24),
+                    1.0f to Color.Transparent,
+                ),
+                center = Offset(0f, -38f),
+                radius = 48f,
+            ),
+            radius = 48f,
+            center = Offset(0f, -38f),
+        )
+        // Столбик
+        drawRect(
+            color = Color(0xFF2E2218),
+            topLeft = Offset(-3.5f, -30f),
+            size = Size(7f, 44f),
+        )
+        // Плафон фонаря
+        drawRoundRect(
+            color = Color(0xFFF0BD81),
+            topLeft = Offset(-9f, -48f),
+            size = Size(18f, 18f),
+            cornerRadius = CornerRadius(4f, 4f),
+        )
+        drawRoundRect(
+            color = Color(0xFF1E242B),
+            topLeft = Offset(-12f, -52f),
+            size = Size(24f, 6f),
+            cornerRadius = CornerRadius(3f, 3f),
+        )
+    }
+}
+
+private fun DrawScope.drawSnowman(
+    sx: Float,
+    sy: Float,
+    snowmanScale: Float,
+    facingCos: Float,
+    facingSin: Float,
+) {
     withTransform({
         translate(left = sx, top = sy)
+        scale(scaleX = snowmanScale, scaleY = snowmanScale, pivot = Offset.Zero)
     }) {
-        // Тень под снеговиком
         drawOval(
             color = Color(0x7382A8C9),
             topLeft = Offset(-54f, 48f),
@@ -318,7 +474,6 @@ private fun DrawScope.drawSnowman(sx: Float, sy: Float) {
             )
         }
 
-        // Нижняя, средняя и верхняя снежные сферы
         drawSnowSphere(0f, 14f, 48f)
         drawSnowSphere(0f, -48f, 36f)
         drawSnowSphere(0f, -100f, 26f)
@@ -338,43 +493,56 @@ private fun DrawScope.drawSnowman(sx: Float, sy: Float) {
             size = Size(48f, 12f),
             cornerRadius = CornerRadius(6f, 6f),
         )
+        val scarfTailX = (8f * facingCos - 14f * facingSin).coerceIn(-20f, 12f)
         drawRoundRect(
             color = scarfColor,
-            topLeft = Offset(8f, -74f),
+            topLeft = Offset(scarfTailX, -74f),
             size = Size(13f, 30f),
             cornerRadius = CornerRadius(5f, 5f),
         )
 
-        // Пуговицы
-        val buttonColor = Color(0xFF1E252B)
-        for (by in listOf(-44f, -26f, -8f)) {
-            drawCircle(color = buttonColor, radius = 3.6f, center = Offset(0f, by))
-        }
+        // Лицевые детали и пуговицы видны, когда снеговик повёрнут к зрителю
+        if (facingCos > -0.15f) {
+            val frontSpread = max(0.25f, facingCos)
+            val faceOffsetX = facingSin * 13f
+            val torsoOffsetX = facingSin * 15f
 
-        // Глаза
-        val eyeColor = Color(0xFF1A2026)
-        drawCircle(color = eyeColor, radius = 3.1f, center = Offset(-9f, -106f))
-        drawCircle(color = eyeColor, radius = 3.1f, center = Offset(9f, -106f))
+            val buttonColor = Color(0xFF1E252B)
+            for (by in listOf(-44f, -26f, -8f)) {
+                drawCircle(color = buttonColor, radius = 3.6f, center = Offset(torsoOffsetX, by))
+            }
 
-        // Улыбка
-        val smilePoints = listOf(
-            Offset(-9f, -92f),
-            Offset(-4f, -89f),
-            Offset(4f, -89f),
-            Offset(9f, -92f),
-        )
-        for (pt in smilePoints) {
-            drawCircle(color = eyeColor, radius = 1.8f, center = pt)
-        }
+            val eyeColor = Color(0xFF1A2026)
+            drawCircle(
+                color = eyeColor,
+                radius = 3.1f,
+                center = Offset(faceOffsetX - 9f * frontSpread, -106f),
+            )
+            drawCircle(
+                color = eyeColor,
+                radius = 3.1f,
+                center = Offset(faceOffsetX + 9f * frontSpread, -106f),
+            )
 
-        // Нос-морковка
-        val carrotPath = Path().apply {
-            moveTo(0f, -101f)
-            lineTo(24f, -96f)
-            lineTo(0f, -93f)
-            close()
+            val smilePoints = listOf(
+                Offset(faceOffsetX - 9f * frontSpread, -92f),
+                Offset(faceOffsetX - 4f * frontSpread, -89f),
+                Offset(faceOffsetX + 4f * frontSpread, -89f),
+                Offset(faceOffsetX + 9f * frontSpread, -92f),
+            )
+            for (pt in smilePoints) {
+                drawCircle(color = eyeColor, radius = 1.8f, center = pt)
+            }
+
+            val noseTipX = faceOffsetX + facingCos * 23f + facingSin * 6f
+            val carrotPath = Path().apply {
+                moveTo(faceOffsetX, -101f)
+                lineTo(noseTipX, -96f)
+                lineTo(faceOffsetX, -93f)
+                close()
+            }
+            drawPath(path = carrotPath, color = Color(0xFFE87A24))
         }
-        drawPath(path = carrotPath, color = Color(0xFFE87A24))
 
         // Цилиндр с золотой лентой
         val hatColor = Color(0xFF1E242B)
@@ -404,24 +572,25 @@ private fun DrawScope.drawSnowParticles(
 ) {
     for (i in particles.indices) {
         val p = particles[i]
-        val alpha = min(1f, p.alpha + intensity * 0.15f)
-        if (p.depth >= 0.72f) {
+        val depthScale = 0.85f + (p.z + 1f) * 0.16f
+        val r = p.radius * depthScale
+        val alpha = min(1f, (p.alpha + intensity * 0.15f) * (0.75f + (p.z + 1f) * 0.16f))
+        if (p.depth >= 0.72f || p.z > 0.45f) {
             drawCircle(
                 color = Color(0xFFF4FAFF).copy(alpha = alpha * 0.22f),
-                radius = p.radius * 1.75f,
+                radius = r * 1.75f,
                 center = Offset(p.x, p.y),
             )
         }
         drawCircle(
             color = Color(0xFFF4FAFF).copy(alpha = alpha),
-            radius = p.radius,
+            radius = r,
             center = Offset(p.x, p.y),
         )
     }
 }
 
 private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
-    // Полупрозрачная кромка стекла
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
@@ -437,7 +606,6 @@ private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
         center = Offset(CX, CY),
     )
 
-    // Главный изогнутый блик слева сверху
     val highlightRadius = DOME_RADIUS - 22f
     drawArc(
         color = Color(0xFFEBF7FF).copy(alpha = 0.42f + shimmerAlpha * 0.35f),
@@ -449,7 +617,6 @@ private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
         style = Stroke(width = 10f, cap = StrokeCap.Round),
     )
 
-    // Тонкий внутренний блик
     val innerRadius = DOME_RADIUS - 38f
     drawArc(
         color = Color.White.copy(alpha = 0.55f),
@@ -461,7 +628,6 @@ private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
         style = Stroke(width = 3.5f, cap = StrokeCap.Round),
     )
 
-    // Нижний правый рефлекс
     val bounceRadius = DOME_RADIUS - 18f
     drawArc(
         color = Color(0x3DA1CCED),
@@ -473,7 +639,6 @@ private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
         style = Stroke(width = 5f, cap = StrokeCap.Round),
     )
 
-    // Светлый внешний контур купола
     drawCircle(
         color = Color(0xFFC9E6FF).copy(alpha = 0.55f + shimmerAlpha * 0.35f),
         radius = DOME_RADIUS,
@@ -482,7 +647,7 @@ private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
     )
 }
 
-private fun DrawScope.drawPedestal() {
+private fun DrawScope.drawPedestal(cosYaw: Float, sinYaw: Float) {
     val topY = CY + DOME_RADIUS - 44f
 
     val collarBrush = Brush.horizontalGradient(
@@ -497,7 +662,6 @@ private fun DrawScope.drawPedestal() {
         endX = CX + 190f,
     )
 
-    // Верхнее латунное кольцо
     drawRoundRect(
         brush = collarBrush,
         topLeft = Offset(CX - 178f, topY),
@@ -505,7 +669,6 @@ private fun DrawScope.drawPedestal() {
         cornerRadius = CornerRadius(14f, 14f),
     )
 
-    // Основное основание подставки
     val bodyPath = Path().apply {
         moveTo(CX - 168f, topY + 26f)
         lineTo(CX + 168f, topY + 26f)
@@ -529,7 +692,6 @@ private fun DrawScope.drawPedestal() {
         ),
     )
 
-    // Нижнее латунное кольцо
     drawRoundRect(
         brush = collarBrush,
         topLeft = Offset(CX - 224f, topY + 116f),
@@ -537,24 +699,32 @@ private fun DrawScope.drawPedestal() {
         cornerRadius = CornerRadius(11f, 11f),
     )
 
-    // Декоративная табличка в центре подставки
-    drawRoundRect(
-        color = Color(0xFF241A12),
-        topLeft = Offset(CX - 66f, topY + 56f),
-        size = Size(132f, 34f),
-        cornerRadius = CornerRadius(8f, 8f),
-    )
-    drawRoundRect(
-        color = Color(0xFFD2A269),
-        topLeft = Offset(CX - 66f, topY + 56f),
-        size = Size(132f, 34f),
-        cornerRadius = CornerRadius(8f, 8f),
-        style = Stroke(width = 2f),
-    )
+    // Декоративная табличка вращается вместе с подставкой
+    if (cosYaw > -0.1f) {
+        val plaqueWidth = 132f * max(0.18f, cosYaw)
+        val plaqueCenterX = CX + sinYaw * 82f
+        val plaqueLeft = plaqueCenterX - plaqueWidth / 2f
 
-    // Декоративные точки на табличке
-    val filigreeColor = Color(0xFFF0BD81)
-    drawCircle(color = filigreeColor, radius = 3.5f, center = Offset(CX, topY + 73f))
-    drawCircle(color = filigreeColor, radius = 2f, center = Offset(CX - 34f, topY + 73f))
-    drawCircle(color = filigreeColor, radius = 2f, center = Offset(CX + 34f, topY + 73f))
+        drawRoundRect(
+            color = Color(0xFF241A12),
+            topLeft = Offset(plaqueLeft, topY + 56f),
+            size = Size(plaqueWidth, 34f),
+            cornerRadius = CornerRadius(8f, 8f),
+        )
+        drawRoundRect(
+            color = Color(0xFFD2A269),
+            topLeft = Offset(plaqueLeft, topY + 56f),
+            size = Size(plaqueWidth, 34f),
+            cornerRadius = CornerRadius(8f, 8f),
+            style = Stroke(width = 2f),
+        )
+
+        val filigreeColor = Color(0xFFF0BD81)
+        drawCircle(color = filigreeColor, radius = 3.5f, center = Offset(plaqueCenterX, topY + 73f))
+        if (plaqueWidth > 68f) {
+            val sideOffset = 34f * max(0.18f, cosYaw)
+            drawCircle(color = filigreeColor, radius = 2f, center = Offset(plaqueCenterX - sideOffset, topY + 73f))
+            drawCircle(color = filigreeColor, radius = 2f, center = Offset(plaqueCenterX + sideOffset, topY + 73f))
+        }
+    }
 }
