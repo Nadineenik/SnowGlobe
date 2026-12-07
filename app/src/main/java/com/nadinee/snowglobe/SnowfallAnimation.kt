@@ -210,7 +210,7 @@ class SnowfallState(
             val targetVy = p.baseSpeedY * (1f + intensity * 1.15f)
             val flutter = sin(elapsedSeconds * p.driftFreq + p.phase) *
                     p.driftAmp * (1f + intensity * 0.75f)
-            val targetVx = flutter + tiltX * (70f + p.depth * 55f)
+            val targetVx = flutter + tiltX * (26f + p.depth * 20f)
 
             val dampX = min(1f, LIQUID_DRAG * dtSeconds)
             val dampY = min(1f, LIQUID_DRAG * 0.85f * dtSeconds)
@@ -220,18 +220,27 @@ class SnowfallState(
             p.x += p.vx * dtSeconds
             p.y += p.vy * dtSeconds
 
-            if (p.vy > 0f && p.y > cy + domeR + 12f) {
-                p.y = cy - domeR - 10f - Random.nextFloat() * 18f
-                p.x = cx + (Random.nextFloat() * 2f - 1f) * (domeR - 18f)
-                p.z = (Random.nextFloat() * 2f - 1f)
-                p.vx *= 0.35f
-                continue
-            }
-
             val dx = p.x - cx
             val dy = p.y - cy
             val dist = hypot(dx, dy)
             val maxR = domeR - p.radius - 4f
+
+            // Если снежинка опустилась в сугроб в нижней части шара — плавно переносим её на верхний край купола
+            if (p.vy > 0f && (p.y > cy + 185f || (dy > 110f && dist > maxR))) {
+                val newX = cx + (Random.nextFloat() * 2f - 1f) * (domeR - 24f)
+                val relX = newX - cx
+                val topRimOffset = kotlin.math.sqrt(
+                    (domeR * domeR - relX * relX).coerceAtLeast(0f),
+                )
+                p.x = newX
+                p.y = cy - topRimOffset - Random.nextFloat() * 16f
+                p.z = Random.nextFloat() * 2f - 1f
+                p.vx *= 0.25f
+                p.vy = p.baseSpeedY * (0.85f + Random.nextFloat() * 0.3f)
+                continue
+            }
+
+            // Мягкое скольжение вдоль верхней и боковых стенок купола при встряхивании/вращении
             if (dist > maxR && dist > 0.001f) {
                 val nx = dx / dist
                 val ny = dy / dist
@@ -240,8 +249,8 @@ class SnowfallState(
 
                 val outwardDot = p.vx * nx + p.vy * ny
                 if (outwardDot > 0f) {
-                    p.vx -= 1.45f * outwardDot * nx
-                    p.vy -= 1.45f * outwardDot * ny
+                    p.vx -= 1.05f * outwardDot * nx
+                    p.vy -= 1.05f * outwardDot * ny
                 }
             }
         }
