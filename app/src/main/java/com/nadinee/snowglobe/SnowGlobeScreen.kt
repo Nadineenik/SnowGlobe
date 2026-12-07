@@ -87,7 +87,7 @@ fun SnowGlobeScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Нажмите на шар",
+                text = "Нажмите или встряхните шар",
                 color = Color(0xFFC1C7CE),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
