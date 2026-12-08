@@ -70,8 +70,10 @@ private data class StickArm(
 @Composable
 fun SnowGlobeCanvas(
     snowfallState: SnowfallState,
+    warmLight: Float = 0.65f,
     modifier: Modifier = Modifier,
 ) {
+    val light = warmLight.coerceIn(0f, 1f)
     Canvas(
         modifier = modifier
             .widthIn(max = 360.dp)
@@ -156,7 +158,7 @@ fun SnowGlobeCanvas(
             scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
             rotate(degrees = snowfallState.rollDegrees, pivot = Offset(CX, CY))
         }) {
-            drawOuterGlow()
+            drawOuterGlow(warmLight = light)
             drawPedestalShadow()
 
             val domeClipPath = Path().apply {
@@ -164,8 +166,8 @@ fun SnowGlobeCanvas(
             }
 
             clipPath(domeClipPath) {
-                drawDomeInteriorBackground(sinYaw = sinYaw)
-                drawSnowGround(sinYaw = sinYaw)
+                drawDomeInteriorBackground(sinYaw = sinYaw, warmLight = light)
+                drawSnowGround(sinYaw = sinYaw, warmLight = light)
 
                 // Проецируем и сортируем объекты по глубине rz, чтобы при повороте они заходили друг за друга
                 val props = listOf(
@@ -198,14 +200,30 @@ fun SnowGlobeCanvas(
                     }
                 }
 
+                if (light > 0.01f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color(0xFFFFE0AA).copy(alpha = 0.20f * light),
+                                1.0f to Color.Transparent,
+                            ),
+                            center = Offset(CX, CY + 125f),
+                            radius = 195f,
+                        ),
+                        radius = DOME_RADIUS,
+                        center = Offset(CX, CY),
+                    )
+                }
+
                 drawSnowParticles(
                     particles = snowfallState.particles,
                     intensity = snowfallState.burstIntensity.value,
+                    warmLight = light,
                 )
             }
 
-            drawGlassDomeOverlay(shimmerAlpha = snowfallState.glassShimmer.value)
-            drawPedestal(cosYaw = cosYaw, sinYaw = sinYaw)
+            drawGlassDomeOverlay(shimmerAlpha = snowfallState.glassShimmer.value, warmLight = light)
+            drawPedestal(cosYaw = cosYaw, sinYaw = sinYaw, warmLight = light)
         }
     }
 }
@@ -230,7 +248,7 @@ private fun projectProp(
     )
 }
 
-private fun DrawScope.drawOuterGlow() {
+private fun DrawScope.drawOuterGlow(warmLight: Float) {
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
@@ -244,6 +262,22 @@ private fun DrawScope.drawOuterGlow() {
         radius = DOME_RADIUS + 75f,
         center = Offset(CX, CY),
     )
+
+    if (warmLight > 0.01f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFFFFD692).copy(alpha = 0.34f * warmLight),
+                    0.48f to Color(0xFFF0AD5E).copy(alpha = 0.18f * warmLight),
+                    1.0f to Color.Transparent,
+                ),
+                center = Offset(CX, CY + 46f),
+                radius = DOME_RADIUS + 96f,
+            ),
+            radius = DOME_RADIUS + 96f,
+            center = Offset(CX, CY + 46f),
+        )
+    }
 }
 
 private fun DrawScope.drawPedestalShadow() {
@@ -267,7 +301,7 @@ private fun DrawScope.drawPedestalShadow() {
     }
 }
 
-private fun DrawScope.drawDomeInteriorBackground(sinYaw: Float) {
+private fun DrawScope.drawDomeInteriorBackground(sinYaw: Float, warmLight: Float) {
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
@@ -281,6 +315,22 @@ private fun DrawScope.drawDomeInteriorBackground(sinYaw: Float) {
         radius = DOME_RADIUS,
         center = Offset(CX, CY),
     )
+
+    if (warmLight > 0.01f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFFFFDEA2).copy(alpha = 0.44f * warmLight),
+                    0.45f to Color(0xFFE89442).copy(alpha = 0.21f * warmLight),
+                    1.0f to Color.Transparent,
+                ),
+                center = Offset(CX, CY + 135f),
+                radius = DOME_RADIUS * 1.15f,
+            ),
+            radius = DOME_RADIUS,
+            center = Offset(CX, CY),
+        )
+    }
 
     val shift = sinYaw * 34f
     val stars = listOf(
@@ -300,7 +350,7 @@ private fun DrawScope.drawDomeInteriorBackground(sinYaw: Float) {
     }
 }
 
-private fun DrawScope.drawSnowGround(sinYaw: Float) {
+private fun DrawScope.drawSnowGround(sinYaw: Float, warmLight: Float) {
     val parallax = sinYaw * 24f
 
     val backHill = Path().apply {
@@ -344,6 +394,21 @@ private fun DrawScope.drawSnowGround(sinYaw: Float) {
         ),
     )
 
+    if (warmLight > 0.01f) {
+        drawPath(
+            path = backHill,
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFFFFE4AE).copy(alpha = 0.62f * warmLight),
+                    0.45f to Color(0xFFF5BA6C).copy(alpha = 0.32f * warmLight),
+                    1.0f to Color.Transparent,
+                ),
+                center = Offset(CX, CY + 188f),
+                radius = 235f,
+            ),
+        )
+    }
+
     val sparkles = listOf(
         Offset(CX - 145f - parallax * 0.5f, CY + 146f) to 2.2f,
         Offset(CX - 78f - parallax * 0.5f, CY + 132f) to 1.8f,
@@ -352,8 +417,14 @@ private fun DrawScope.drawSnowGround(sinYaw: Float) {
         Offset(CX - 30f - parallax * 0.5f, CY + 166f) to 2.0f,
         Offset(CX + 105f - parallax * 0.5f, CY + 174f) to 1.7f,
     )
+    val sparkleColor = Color(
+        red = 1f,
+        green = 1f - 0.08f * warmLight,
+        blue = 1f - 0.25f * warmLight,
+        alpha = 0.85f,
+    )
     for ((pos, r) in sparkles) {
-        drawCircle(color = Color.White.copy(alpha = 0.8f), radius = r, center = pos)
+        drawCircle(color = sparkleColor, radius = r, center = pos)
     }
 }
 
@@ -918,28 +989,46 @@ private fun DrawScope.drawSnowman(
 private fun DrawScope.drawSnowParticles(
     particles: List<SnowParticle>,
     intensity: Float,
+    warmLight: Float,
 ) {
     for (i in particles.indices) {
         val p = particles[i]
         val depthScale = 0.85f + (p.z + 1f) * 0.16f
         val r = p.radius * depthScale
         val alpha = min(1f, (p.alpha + intensity * 0.15f) * (0.75f + (p.z + 1f) * 0.16f))
-        if (p.depth >= 0.72f || p.z > 0.45f) {
+        val warmthZone = ((p.y - (CY - 70f)) / 240f).coerceIn(0f, 1f) * warmLight
+
+        if (warmthZone > 0.06f) {
+            drawCircle(
+                color = Color(0xFFFFDA98).copy(alpha = alpha * 0.34f * warmthZone),
+                radius = r * 1.9f,
+                center = Offset(p.x, p.y),
+            )
+        } else if (p.depth >= 0.72f || p.z > 0.45f) {
             drawCircle(
                 color = Color(0xFFF4FAFF).copy(alpha = alpha * 0.22f),
                 radius = r * 1.75f,
                 center = Offset(p.x, p.y),
             )
         }
+        val flakeColor = Color(
+            red = (244f + 11f * warmthZone) / 255f,
+            green = (250f - 6f * warmthZone) / 255f,
+            blue = (255f - 32f * warmthZone) / 255f,
+            alpha = alpha,
+        )
         drawCircle(
-            color = Color(0xFFF4FAFF).copy(alpha = alpha),
+            color = flakeColor,
             radius = r,
             center = Offset(p.x, p.y),
         )
     }
 }
 
-private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
+private fun DrawScope.drawGlassDomeOverlay(
+    shimmerAlpha: Float,
+    warmLight: Float,
+) {
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
@@ -988,15 +1077,42 @@ private fun DrawScope.drawGlassDomeOverlay(shimmerAlpha: Float) {
         style = Stroke(width = 5f, cap = StrokeCap.Round),
     )
 
+    if (warmLight > 0.01f) {
+        val warmArcRadius = DOME_RADIUS - 10f
+        drawArc(
+            color = Color(0xFFFFD692).copy(alpha = 0.36f * warmLight),
+            startAngle = 28.8f,
+            sweepAngle = 122.4f,
+            useCenter = false,
+            topLeft = Offset(CX - warmArcRadius, CY - warmArcRadius),
+            size = Size(warmArcRadius * 2f, warmArcRadius * 2f),
+            style = Stroke(width = 8f, cap = StrokeCap.Round),
+        )
+    }
+
+    val rimColor = if (warmLight > 0.05f) {
+        Color(
+            red = (201f + 48f * warmLight) / 255f,
+            green = (230f - 16f * warmLight) / 255f,
+            blue = (255f - 88f * warmLight) / 255f,
+            alpha = 0.55f + shimmerAlpha * 0.35f,
+        )
+    } else {
+        Color(0xFFC9E6FF).copy(alpha = 0.55f + shimmerAlpha * 0.35f)
+    }
     drawCircle(
-        color = Color(0xFFC9E6FF).copy(alpha = 0.55f + shimmerAlpha * 0.35f),
+        color = rimColor,
         radius = DOME_RADIUS,
         center = Offset(CX, CY),
         style = Stroke(width = 3f),
     )
 }
 
-private fun DrawScope.drawPedestal(cosYaw: Float, sinYaw: Float) {
+private fun DrawScope.drawPedestal(
+    cosYaw: Float,
+    sinYaw: Float,
+    warmLight: Float,
+) {
     val topY = CY + DOME_RADIUS - 44f
 
     val collarBrush = Brush.horizontalGradient(
@@ -1017,6 +1133,25 @@ private fun DrawScope.drawPedestal(cosYaw: Float, sinYaw: Float) {
         size = Size(356f, 28f),
         cornerRadius = CornerRadius(14f, 14f),
     )
+
+    if (warmLight > 0.01f) {
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.Transparent,
+                    0.25f to Color(0xFFFFE0A8).copy(alpha = 0.45f * warmLight),
+                    0.50f to Color(0xFFFFF4D4).copy(alpha = 0.78f * warmLight),
+                    0.75f to Color(0xFFFFE0A8).copy(alpha = 0.45f * warmLight),
+                    1.0f to Color.Transparent,
+                ),
+                startX = CX - 170f,
+                endX = CX + 170f,
+            ),
+            topLeft = Offset(CX - 170f, topY + 1f),
+            size = Size(340f, 8f),
+            cornerRadius = CornerRadius(4f, 4f),
+        )
+    }
 
     val bodyPath = Path().apply {
         moveTo(CX - 168f, topY + 26f)
