@@ -318,6 +318,11 @@ private fun DrawScope.drawDomeInteriorBackground(sinYaw: Float, warmLight: Float
 
     if (warmLight > 0.01f) {
         drawCircle(
+            color = Color(0xFF04060C).copy(alpha = 0.58f * warmLight),
+            radius = DOME_RADIUS,
+            center = Offset(CX, CY),
+        )
+        drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
                     0.0f to Color(0xFFFFDEA2).copy(alpha = 0.44f * warmLight),

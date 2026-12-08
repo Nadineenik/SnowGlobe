@@ -96,21 +96,10 @@ fun SnowGlobeScreen(
             )
 
             if (warmLight > 0.01f) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color(0xFFF0BD81).copy(alpha = 0.16f * warmLight),
-                            0.5f to Color(0xFFE87A24).copy(alpha = 0.06f * warmLight),
-                            1.0f to Color.Transparent,
-                        ),
-                        center = center,
-                        radius = radius * 0.65f,
-                    ),
-                    radius = radius * 0.65f,
-                    center = center,
-                )
+                drawRect(color = Color(0xFF030406).copy(alpha = 0.86f * warmLight))
             }
 
+            val starFade = 1f - 0.72f * warmLight
             val ambientStars = listOf(
                 Triple(Offset(size.width * 0.18f, size.height * 0.10f), 2.dp.toPx(), Color(0x66C9E6FF)),
                 Triple(Offset(size.width * 0.78f, size.height * 0.16f), 2.dp.toPx(), Color(0x47A1CCED)),
@@ -120,7 +109,7 @@ fun SnowGlobeScreen(
                 Triple(Offset(size.width * 0.81f, size.height * 0.78f), 2.dp.toPx(), Color(0x33C9E6FF)),
             )
             for ((pos, starRadius, starColor) in ambientStars) {
-                drawCircle(color = starColor, radius = starRadius, center = pos)
+                drawCircle(color = starColor.copy(alpha = starColor.alpha * starFade), radius = starRadius, center = pos)
             }
         }
 
