@@ -54,6 +54,9 @@ class SnowfallState(
     var frameTick by mutableLongStateOf(0L)
         private set
 
+    var elapsedSeconds by mutableFloatStateOf(0f)
+        internal set
+
     // Угол поворота шара вокруг вертикальной оси (в радианах) и инерция вращения
     var yawRadians by mutableFloatStateOf(0f)
         internal set
@@ -186,6 +189,7 @@ class SnowfallState(
     }
 
     internal fun advanceParticles(dtSeconds: Float, elapsedSeconds: Float) {
+        this.elapsedSeconds = elapsedSeconds
         // Инерция вращения шара после того, как пользователь отпустил палец
         if (!isDragging && abs(yawVelocity) > 0.01f) {
             val stepYaw = yawVelocity * dtSeconds

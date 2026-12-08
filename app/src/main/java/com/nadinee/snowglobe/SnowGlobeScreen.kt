@@ -270,7 +270,7 @@ private fun GlobeSwitcherBar(
     ) {
         IconButton(
             onClick = onPrev,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             ChevronIcon(
                 pointingRight = false,
@@ -312,7 +312,7 @@ private fun GlobeSwitcherBar(
 
         IconButton(
             onClick = onNext,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             ChevronIcon(
                 pointingRight = true,
@@ -499,7 +499,9 @@ private fun MusicToggleButton(
         ),
         border = BorderStroke(1.dp, borderColor),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        modifier = Modifier.height(44.dp),
+        modifier = Modifier
+            .height(44.dp)
+            .widthIn(max = 300.dp),
     ) {
         MusicNoteIcon(
             isPlaying = isPlaying,

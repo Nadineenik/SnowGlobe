@@ -27,8 +27,10 @@ import kotlin.math.sin
 
 enum class MusicTrackId {
     JINGLE_BELLS,
+    CHRISTMAS_TREE_RU,
     SILENT_NIGHT,
     SUGAR_PLUM,
+    WE_WISH_YOU,
 }
 
 private data class MusicNote(
@@ -198,8 +200,10 @@ class MusicBoxPlayer {
 
     private fun buildSequence(trackId: MusicTrackId): List<MusicNote> = when (trackId) {
         MusicTrackId.JINGLE_BELLS -> buildJingleBells()
+        MusicTrackId.CHRISTMAS_TREE_RU -> buildChristmasTreeRu()
         MusicTrackId.SILENT_NIGHT -> buildSilentNight()
         MusicTrackId.SUGAR_PLUM -> buildSugarPlumFairy()
+        MusicTrackId.WE_WISH_YOU -> buildWeWishYou()
     }
 
     private fun buildJingleBells(): List<MusicNote> {
@@ -423,6 +427,110 @@ class MusicBoxPlayer {
             MusicNote(ds5, b3, e),
             MusicNote(e5, e4, e * 3.5),
             MusicNote(0.0, 0.0, e),
+        )
+    }
+
+    private fun buildChristmasTreeRu(): List<MusicNote> {
+        val f3 = 174.61
+        val g3 = 196.00
+        val c4 = 261.63
+        val d4 = 293.66
+        val g4 = 392.00
+        val a4 = 440.00
+        val b4 = 493.88
+        val c5 = 523.25
+        val d5 = 587.33
+        val e5 = 659.25
+        val f5 = 698.46
+        val a5 = 880.00
+        val yl = 0.36
+
+        return listOf(
+            MusicNote(g4, c4, yl),
+            MusicNote(e5, c4, yl),
+            MusicNote(e5, g3, yl),
+            MusicNote(d5, g3, yl),
+            MusicNote(e5, c4, yl),
+            MusicNote(c5, c4, yl),
+            MusicNote(g4, g3, yl),
+            MusicNote(g4, 0.0, yl),
+
+            MusicNote(g4, c4, yl),
+            MusicNote(e5, c4, yl),
+            MusicNote(e5, f3, yl),
+            MusicNote(f5, f3, yl),
+            MusicNote(d5, g3, yl),
+            MusicNote(a5, d4, yl * 2.0),
+            MusicNote(0.0, 0.0, yl * 0.5),
+
+            MusicNote(a5, f3, yl),
+            MusicNote(f5, f3, yl),
+            MusicNote(f5, g3, yl),
+            MusicNote(d5, g3, yl),
+            MusicNote(c5, c4, yl),
+            MusicNote(b4, g3, yl),
+            MusicNote(a4, f3, yl),
+            MusicNote(g4, g3, yl),
+
+            MusicNote(a4, f3, yl),
+            MusicNote(f5, f3, yl),
+            MusicNote(e5, c4, yl),
+            MusicNote(d5, g3, yl),
+            MusicNote(c5, c4, yl * 2.5),
+            MusicNote(0.0, 0.0, yl * 0.8),
+        )
+    }
+
+    private fun buildWeWishYou(): List<MusicNote> {
+        val f3 = 174.61
+        val g3 = 196.00
+        val a3 = 220.00
+        val c4 = 261.63
+        val d4 = 293.66
+        val g4 = 392.00
+        val a4 = 440.00
+        val b4 = 493.88
+        val c5 = 523.25
+        val d5 = 587.33
+        val e5 = 659.25
+        val f5 = 698.46
+        val ww = 0.34
+
+        return listOf(
+            MusicNote(g4, c4, ww),
+            MusicNote(c5, c4, ww),
+            MusicNote(c5, 0.0, ww * 0.5),
+            MusicNote(d5, 0.0, ww * 0.5),
+            MusicNote(c5, g3, ww * 0.5),
+            MusicNote(b4, 0.0, ww * 0.5),
+            MusicNote(a4, f3, ww),
+            MusicNote(a4, 0.0, ww),
+
+            MusicNote(a4, f3, ww),
+            MusicNote(d5, d4, ww),
+            MusicNote(d5, 0.0, ww * 0.5),
+            MusicNote(e5, 0.0, ww * 0.5),
+            MusicNote(d5, g3, ww * 0.5),
+            MusicNote(c5, 0.0, ww * 0.5),
+            MusicNote(b4, g3, ww),
+            MusicNote(g4, 0.0, ww),
+
+            MusicNote(g4, g3, ww),
+            MusicNote(e5, c4, ww),
+            MusicNote(e5, 0.0, ww * 0.5),
+            MusicNote(f5, 0.0, ww * 0.5),
+            MusicNote(e5, a3, ww * 0.5),
+            MusicNote(d5, 0.0, ww * 0.5),
+            MusicNote(c5, a3, ww),
+            MusicNote(a4, f3, ww),
+
+            MusicNote(g4, g3, ww * 0.5),
+            MusicNote(g4, 0.0, ww * 0.5),
+            MusicNote(a4, f3, ww),
+            MusicNote(d5, g3, ww),
+            MusicNote(b4, g3, ww),
+            MusicNote(c5, c4, ww * 2.2),
+            MusicNote(0.0, 0.0, ww * 0.8),
         )
     }
 }

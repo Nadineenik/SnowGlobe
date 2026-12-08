@@ -45,8 +45,15 @@ private enum class ScenePropType {
     TREE,
     BACK_TREE_WITH_LANTERN,
     SNOWMAN,
-    COTTAGE,
-    GIFTS,
+    GIFT_RED,
+    GIFT_NAVY,
+    GIFT_GOLD,
+    BUNNY,
+    CHALET_HERO,
+    CHALET_UPPER_LEFT,
+    CHALET_UPPER_RIGHT,
+    STREET_LANTERN,
+    SLEIGH,
 }
 
 private data class ProjectedProp(
@@ -166,21 +173,47 @@ fun SnowGlobeCanvas(
 
             clipPath(domeClipPath) {
                 drawDomeInteriorBackground(sinYaw = sinYaw, warmLight = light)
-                drawSnowGround(sinYaw = sinYaw, warmLight = light)
+                if (sceneId == GlobeSceneId.SANTA_SLEIGH) {
+                    drawCrescentMoon(cx = CX, cy = CY, sinYaw = sinYaw, warmLight = light)
+                }
+
+                if (sceneId == GlobeSceneId.WINTER_VILLAGE) {
+                    drawVillageBackdrop(cx = CX, cy = CY, domeRadius = DOME_RADIUS, sinYaw = sinYaw, warmLight = light)
+                } else {
+                    drawSnowGround(sinYaw = sinYaw, warmLight = light)
+                }
 
                 // Проецируем и сортируем объекты по глубине rz, чтобы при повороте они заходили друг за друга
                 val props = when (sceneId) {
-                    GlobeSceneId.COTTAGE -> listOf(
-                        projectProp(ScenePropType.TREE, lx = -142f, lz = 8f, baseScale = 0.88f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.BACK_TREE_WITH_LANTERN, lx = 112f, lz = -46f, baseScale = 0.78f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.COTTAGE, lx = -8f, lz = 12f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
+                    GlobeSceneId.TREE_BUNNY -> listOf(
+                        projectProp(ScenePropType.TREE, lx = 0f, lz = -6f, baseScale = 1.38f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.GIFT_RED, lx = -82f, lz = 42f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.GIFT_NAVY, lx = -42f, lz = 62f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.GIFT_GOLD, lx = 38f, lz = 52f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.BUNNY, lx = 96f, lz = 30f, baseScale = 1.02f, cosYaw = cosYaw, sinYaw = sinYaw),
                     )
-                    GlobeSceneId.NUTCRACKER -> listOf(
-                        projectProp(ScenePropType.TREE, lx = -126f, lz = -34f, baseScale = 0.78f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = 124f, lz = -22f, baseScale = 0.82f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = 0f, lz = 14f, baseScale = 1.24f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.GIFTS, lx = -48f, lz = 52f, baseScale = 0.96f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.GIFTS, lx = 52f, lz = 46f, baseScale = 0.88f, cosYaw = cosYaw, sinYaw = sinYaw),
+                    GlobeSceneId.DECORATED_HOUSE -> listOf(
+                        projectProp(ScenePropType.TREE, lx = -164f, lz = -18f, baseScale = 0.88f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = 166f, lz = -12f, baseScale = 0.82f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.CHALET_HERO, lx = -8f, lz = 6f, baseScale = 0.94f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.STREET_LANTERN, lx = 128f, lz = 36f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
+                    )
+                    GlobeSceneId.WINTER_VILLAGE -> listOf(
+                        projectProp(ScenePropType.TREE, lx = -182f, lz = -88f, baseScale = 0.62f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = 184f, lz = -84f, baseScale = 0.65f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.CHALET_UPPER_LEFT, lx = -114f, lz = -66f, baseScale = 0.56f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.CHALET_UPPER_RIGHT, lx = 112f, lz = -62f, baseScale = 0.54f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = -190f, lz = 12f, baseScale = 0.88f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = -68f, lz = -16f, baseScale = 0.62f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = 74f, lz = -14f, baseScale = 0.64f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = 190f, lz = 14f, baseScale = 0.86f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.CHALET_HERO, lx = 0f, lz = 22f, baseScale = 0.84f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.STREET_LANTERN, lx = -46f, lz = 78f, baseScale = 0.72f, cosYaw = cosYaw, sinYaw = sinYaw),
+                    )
+                    GlobeSceneId.SANTA_SLEIGH -> listOf(
+                        projectProp(ScenePropType.TREE, lx = -176f, lz = -28f, baseScale = 0.85f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = 180f, lz = -22f, baseScale = 0.78f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.SLEIGH, lx = -10f, lz = 18f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
                     )
                     GlobeSceneId.SNOWMAN -> listOf(
                         projectProp(ScenePropType.TREE, lx = -132f, lz = 18f, baseScale = 0.92f, cosYaw = cosYaw, sinYaw = sinYaw),
@@ -190,6 +223,7 @@ fun SnowGlobeCanvas(
                     )
                 }.sortedBy { it.rz }
 
+                val elapsedSec = snowfallState.elapsedSeconds
                 for (prop in props) {
                     when (prop.type) {
                         ScenePropType.TREE -> drawChristmasTree(
@@ -204,18 +238,87 @@ fun SnowGlobeCanvas(
                             treeScale = prop.scale,
                             yaw = yaw,
                         )
-                        ScenePropType.COTTAGE -> drawWinterCottage(
-                            cxPos = prop.screenX,
-                            cyPos = prop.screenY + 12f * prop.scale,
-                            cottageScale = prop.scale,
-                            yaw = yaw,
-                            warmLight = light,
-                        )
-                        ScenePropType.GIFTS -> drawGiftCluster(
+                        ScenePropType.GIFT_RED -> drawGiftBox3D(
                             gx = prop.screenX,
-                            gy = prop.screenY + 26f * prop.scale,
+                            gy = prop.screenY + 48f * prop.scale,
+                            w = 46f,
+                            h = 36f,
+                            boxColor = Color(0xFFB83A2D),
+                            ribbonColor = Color(0xFFF0BD81),
                             giftScale = prop.scale,
                             yaw = yaw,
+                        )
+                        ScenePropType.GIFT_NAVY -> drawGiftBox3D(
+                            gx = prop.screenX,
+                            gy = prop.screenY + 48f * prop.scale,
+                            w = 34f,
+                            h = 28f,
+                            boxColor = Color(0xFF1B4965),
+                            ribbonColor = Color(0xFFC9E6FF),
+                            giftScale = prop.scale,
+                            yaw = yaw,
+                        )
+                        ScenePropType.GIFT_GOLD -> drawGiftBox3D(
+                            gx = prop.screenX,
+                            gy = prop.screenY + 48f * prop.scale,
+                            w = 40f,
+                            h = 32f,
+                            boxColor = Color(0xFFD2A269),
+                            ribbonColor = Color(0xFFB83A2D),
+                            giftScale = prop.scale,
+                            yaw = yaw,
+                        )
+                        ScenePropType.BUNNY -> drawBunny3D(
+                            bx = prop.screenX,
+                            by = prop.screenY + 26f * prop.scale,
+                            bunnyScale = prop.scale,
+                            yaw = yaw,
+                        )
+                        ScenePropType.CHALET_HERO -> drawDecoratedChalet3D(
+                            hx = prop.screenX,
+                            hy = prop.screenY + 8f * prop.scale,
+                            chaletScale = prop.scale,
+                            yaw = yaw,
+                            elapsedSec = elapsedSec,
+                            warmLight = light,
+                            wallTone = if (sceneId == GlobeSceneId.WINTER_VILLAGE) Color(0xFFB89E87) else Color(0xFFC9B59E),
+                            timberTone = if (sceneId == GlobeSceneId.WINTER_VILLAGE) Color(0xFF4B3224) else Color(0xFF473022),
+                            isHeroDetail = sceneId != GlobeSceneId.WINTER_VILLAGE,
+                        )
+                        ScenePropType.CHALET_UPPER_LEFT -> drawDecoratedChalet3D(
+                            hx = prop.screenX,
+                            hy = prop.screenY - 22f,
+                            chaletScale = prop.scale,
+                            yaw = yaw,
+                            elapsedSec = elapsedSec,
+                            warmLight = light,
+                            wallTone = Color(0xFFA9927E),
+                            timberTone = Color(0xFF4E3629),
+                            isHeroDetail = false,
+                        )
+                        ScenePropType.CHALET_UPPER_RIGHT -> drawDecoratedChalet3D(
+                            hx = prop.screenX,
+                            hy = prop.screenY - 22f,
+                            chaletScale = prop.scale,
+                            yaw = yaw,
+                            elapsedSec = elapsedSec,
+                            warmLight = light,
+                            wallTone = Color(0xFF8E7A6C),
+                            timberTone = Color(0xFF422D22),
+                            isHeroDetail = false,
+                        )
+                        ScenePropType.STREET_LANTERN -> drawStreetLantern3D(
+                            lx = prop.screenX,
+                            ly = prop.screenY + 26f * prop.scale,
+                            lanternScale = prop.scale,
+                            warmLight = light,
+                        )
+                        ScenePropType.SLEIGH -> drawSleighAndReindeer3D(
+                            sx = prop.screenX,
+                            sy = prop.screenY + 22f * prop.scale,
+                            sleighScale = prop.scale,
+                            yaw = yaw,
+                            warmLight = light,
                         )
                         ScenePropType.SNOWMAN -> drawSnowman(
                             sx = prop.screenX,
@@ -1014,139 +1117,6 @@ private fun DrawScope.drawSnowman(
             topLeft = Offset(-17f, -131f),
             size = Size(34f, 5.5f),
         )
-    }
-}
-
-private fun DrawScope.drawWinterCottage(
-    cxPos: Float,
-    cyPos: Float,
-    cottageScale: Float,
-    yaw: Float,
-    warmLight: Float,
-) {
-    val cosY = cos(yaw)
-    val sinY = sin(yaw)
-
-    withTransform({
-        translate(left = cxPos, top = cyPos)
-        scale(scaleX = cottageScale, scaleY = cottageScale, pivot = Offset.Zero)
-    }) {
-        drawOval(
-            color = Color(0x5C82A8C9),
-            topLeft = Offset(-74f, 18f),
-            size = Size(148f, 28f),
-        )
-
-        val bodyHalfW = 46f * (0.72f + 0.28f * abs(cosY))
-        val bodyTop = -54f
-        val bodyH = 82f
-
-        drawRoundRect(
-            brush = Brush.horizontalGradient(
-                colorStops = arrayOf(
-                    0.0f to Color(0xFF5E3D27),
-                    0.5f to Color(0xFF7A5236),
-                    1.0f to Color(0xFF472D1C),
-                ),
-                startX = -bodyHalfW,
-                endX = bodyHalfW,
-            ),
-            topLeft = Offset(-bodyHalfW, bodyTop),
-            size = Size(bodyHalfW * 2f, bodyH),
-            cornerRadius = CornerRadius(6f, 6f),
-        )
-
-        val chimneyX = 22f * cosY - 12f * sinY
-        drawRect(
-            color = Color(0xFF5B342A),
-            topLeft = Offset(chimneyX - 7f, bodyTop - 44f),
-            size = Size(14f, 28f),
-        )
-        drawOval(
-            color = Color(0xFFF2FAFF),
-            topLeft = Offset(chimneyX - 9f, bodyTop - 48f),
-            size = Size(18f, 8f),
-        )
-
-        val roofPath = Path().apply {
-            moveTo(0f, bodyTop - 52f)
-            lineTo(-bodyHalfW - 14f, bodyTop + 4f)
-            lineTo(bodyHalfW + 14f, bodyTop + 4f)
-            close()
-        }
-        drawPath(path = roofPath, color = Color(0xFF3B261A))
-
-        val snowRoof = Path().apply {
-            moveTo(0f, bodyTop - 56f)
-            lineTo(-bodyHalfW - 16f, bodyTop)
-            quadraticTo(0f, bodyTop + 10f, bodyHalfW + 16f, bodyTop)
-            close()
-        }
-        drawPath(path = snowRoof, color = Color(0xFFF2FAFF))
-
-        if (cosY > -0.25f) {
-            val frontShift = sinY * 14f
-            val winGlow = 0.55f + 0.45f * warmLight
-            val winColor = Color(0xFFFFE096).copy(alpha = winGlow)
-
-            drawRoundRect(
-                color = Color(0xFF382114),
-                topLeft = Offset(frontShift - 9f, -6f),
-                size = Size(18f, 34f),
-                cornerRadius = CornerRadius(4f, 4f),
-            )
-            drawRoundRect(
-                color = winColor,
-                topLeft = Offset(frontShift - 30f, -34f),
-                size = Size(15f, 16f),
-                cornerRadius = CornerRadius(3f, 3f),
-            )
-            drawRoundRect(
-                color = winColor,
-                topLeft = Offset(frontShift + 15f, -34f),
-                size = Size(15f, 16f),
-                cornerRadius = CornerRadius(3f, 3f),
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawGiftCluster(
-    gx: Float,
-    gy: Float,
-    giftScale: Float,
-    yaw: Float,
-) {
-    val cosY = cos(yaw)
-    val boxW = 24f * (0.75f + 0.25f * abs(cosY))
-
-    withTransform({
-        translate(left = gx, top = gy)
-        scale(scaleX = giftScale, scaleY = giftScale, pivot = Offset.Zero)
-    }) {
-        drawOval(
-            color = Color(0x5982A8C9),
-            topLeft = Offset(-(boxW + 6f), -1f),
-            size = Size((boxW + 6f) * 2f, 14f),
-        )
-        drawRoundRect(
-            color = Color(0xFFB83A2D),
-            topLeft = Offset(-boxW, -22f),
-            size = Size(boxW * 2f, 26f),
-            cornerRadius = CornerRadius(4f, 4f),
-        )
-        drawRect(
-            color = Color(0xFFF0BD81),
-            topLeft = Offset(-3f, -22f),
-            size = Size(6f, 26f),
-        )
-        drawRect(
-            color = Color(0xFFF0BD81),
-            topLeft = Offset(-boxW, -11f),
-            size = Size(boxW * 2f, 5f),
-        )
-        drawCircle(color = Color(0xFFF0BD81), radius = 4f, center = Offset(-4f, -24f))
-        drawCircle(color = Color(0xFFF0BD81), radius = 4f, center = Offset(4f, -24f))
     }
 }
 
