@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -52,6 +53,18 @@ private data class ProjectedProp(
     val screenY: Float,
     val rz: Float,
     val scale: Float,
+)
+
+private data class StickArm(
+    val baseX: Float,
+    val baseY: Float,
+    val tipX: Float,
+    val tipY: Float,
+    val twigStartX: Float,
+    val twigStartY: Float,
+    val twigEndX: Float,
+    val twigEndY: Float,
+    val z: Float,
 )
 
 @Composable
@@ -168,18 +181,19 @@ fun SnowGlobeCanvas(
                             tx = prop.screenX,
                             ty = prop.screenY + 12f * prop.scale,
                             treeScale = prop.scale,
+                            yaw = yaw,
                         )
                         ScenePropType.BACK_TREE_WITH_LANTERN -> drawBackTreeAndLantern(
                             tx = prop.screenX,
                             ty = prop.screenY + 10f * prop.scale,
                             treeScale = prop.scale,
+                            yaw = yaw,
                         )
                         ScenePropType.SNOWMAN -> drawSnowman(
                             sx = prop.screenX,
                             sy = prop.screenY,
                             snowmanScale = prop.scale,
-                            facingCos = cosYaw,
-                            facingSin = sinYaw,
+                            yaw = yaw,
                         )
                     }
                 }
@@ -343,101 +357,302 @@ private fun DrawScope.drawSnowGround(sinYaw: Float) {
     }
 }
 
-private fun DrawScope.drawChristmasTree(tx: Float, ty: Float, treeScale: Float) {
+private fun DrawScope.drawChristmasTree(
+    tx: Float,
+    ty: Float,
+    treeScale: Float,
+    yaw: Float,
+) {
+    val sinYaw = sin(yaw)
+    val cosYaw = cos(yaw)
+
     withTransform({
         translate(left = tx, top = ty)
         scale(scaleX = treeScale, scaleY = treeScale, pivot = Offset.Zero)
     }) {
-        drawRect(
-            color = Color(0xFF4E3422),
+        // Тень на снегу под ёлкой
+        drawOval(
+            color = Color(0x5582A8C9),
+            topLeft = Offset(-62f, 18f),
+            size = Size(124f, 22f),
+        )
+
+        // Объёмный ствол с цилиндрическим бликом
+        val trunkHighlightX = (0.42f + sinYaw * 0.14f).coerceIn(0.22f, 0.72f)
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFF332115),
+                    trunkHighlightX to Color(0xFF6A4831),
+                    1.0f to Color(0xFF2B1B10),
+                ),
+                startX = -10f,
+                endX = 10f,
+            ),
             topLeft = Offset(-10f, 0f),
             size = Size(20f, 28f),
+            cornerRadius = CornerRadius(3f, 3f),
         )
 
         val tiers = listOf(
-            Triple(-12f, 72f, 68f) to Color(0xFF15322B),
-            Triple(-52f, 58f, 60f) to Color(0xFF1B4338),
-            Triple(-88f, 42f, 52f) to Color(0xFF225445),
+            Triple(-12f, 72f, 68f) to Triple(Color(0xFF0E251F), Color(0xFF15322B), Color(0xFF214A3E)),
+            Triple(-52f, 58f, 60f) to Triple(Color(0xFF133129), Color(0xFF1B4338), Color(0xFF2A6151)),
+            Triple(-88f, 42f, 52f) to Triple(Color(0xFF183E33), Color(0xFF225445), Color(0xFF337560)),
         )
 
-        for ((geom, color) in tiers) {
+        for (tierIndex in tiers.indices) {
+            val (geom, palette) = tiers[tierIndex]
             val (y, w, h) = geom
+            val (darkCol, midCol, lightCol) = palette
+
+            // Тёмное основание конуса яруса для объёма
+            drawOval(
+                color = Color(0xFF091A15),
+                topLeft = Offset(-w, y - 5f),
+                size = Size(w * 2f, 16f),
+            )
+
+            // Конус яруса с цилиндрическим градиентом
             val tierPath = Path().apply {
                 moveTo(0f, y - h)
                 lineTo(-w, y)
-                quadraticTo(0f, y + 10f, w, y)
+                quadraticTo(0f, y + 11f, w, y)
                 close()
             }
-            drawPath(path = tierPath, color = color)
+            drawPath(
+                path = tierPath,
+                brush = Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.0f to lightCol,
+                        0.38f to midCol,
+                        1.0f to darkCol,
+                    ),
+                    startX = -w,
+                    endX = w,
+                ),
+            )
 
+            // Вращающиеся фактурные ветви по окружности конуса
+            val ridgeCount = 4
+            for (rIdx in 0 until ridgeCount) {
+                val angle = yaw + tierIndex * 0.7f + rIdx * (PI.toFloat() * 2f / ridgeCount)
+                val rz = cos(angle)
+                if (rz > -0.1f) {
+                    val rx = sin(angle)
+                    val ridgeEndX = rx * w * 0.78f
+                    val ridgeEndY = y + rz * 4.5f
+                    drawLine(
+                        color = Color(0xFF0C231D).copy(alpha = 0.25f + 0.25f * rz),
+                        start = Offset(rx * 3f, y - h * 0.85f),
+                        end = Offset(ridgeEndX, ridgeEndY),
+                        strokeWidth = 2.4f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+
+            // Заснеженная макушка яруса со сдвигом при повороте
+            val snowShift = sinYaw * w * 0.08f
             val snowCap = Path().apply {
                 moveTo(0f, y - h)
-                lineTo(-w * 0.42f, y - h + h * 0.42f)
-                quadraticTo(0f, y - h + h * 0.50f, w * 0.42f, y - h + h * 0.42f)
+                lineTo(-w * 0.42f + snowShift, y - h + h * 0.42f)
+                quadraticTo(snowShift * 0.5f, y - h + h * 0.51f, w * 0.42f + snowShift, y - h + h * 0.42f)
                 close()
             }
             drawPath(path = snowCap, color = Color(0xEBF2FAFF))
         }
 
-        drawCircle(
-            color = Color(0xFFF0BD81),
-            radius = 6f,
-            center = Offset(0f, -143f),
-        )
-
-        val ornaments = listOf(
-            Offset(-22f, -28f) to Color(0xFFF0BD81),
-            Offset(24f, -22f) to Color(0xFFE87A24),
-            Offset(-14f, -68f) to Color(0xFFE87A24),
-            Offset(16f, -64f) to Color(0xFFF0BD81),
-        )
-        for ((pos, color) in ornaments) {
-            drawCircle(color = color, radius = 3.8f, center = pos)
+        // Спиральная золотая гирлянда вокруг кроны
+        val garlandBeads = 14
+        for (i in 0 until garlandBeads) {
+            val frac = i.toFloat() / (garlandBeads - 1).toFloat()
+            val angle = frac * 6.5f + yaw
+            val gz = cos(angle)
+            if (gz > -0.15f) {
+                val radiusAtY = 64f * (1f - frac * 0.72f)
+                val gx = radiusAtY * sin(angle)
+                val gy = -14f - frac * 112f + gz * 5.5f
+                val visAlpha = (0.55f + 0.45f * gz).coerceIn(0.35f, 1f)
+                drawCircle(
+                    color = Color(0xFFF0BD81).copy(alpha = visAlpha * 0.35f),
+                    radius = 4.2f,
+                    center = Offset(gx, gy),
+                )
+                drawCircle(
+                    color = Color(0xFFFFE1B0).copy(alpha = visAlpha),
+                    radius = 2.1f,
+                    center = Offset(gx, gy),
+                )
+            }
         }
-    }
-}
 
-private fun DrawScope.drawBackTreeAndLantern(tx: Float, ty: Float, treeScale: Float) {
-    drawChristmasTree(tx = tx - 20f * treeScale, ty = ty, treeScale = treeScale)
+        // Объёмные ёлочные шары, вращающиеся вокруг конуса
+        val ornamentSpecs = listOf(
+            Triple(-22f, 44f, 0.2f) to Color(0xFFF0BD81),
+            Triple(-26f, 44f, 2.2f) to Color(0xFFE87A24),
+            Triple(-20f, 46f, 4.3f) to Color(0xFFD94B38),
+            Triple(-58f, 34f, 1.0f) to Color(0xFFE87A24),
+            Triple(-62f, 34f, 3.1f) to Color(0xFFF0BD81),
+            Triple(-55f, 35f, 5.1f) to Color(0xFF7EC8E3),
+            Triple(-92f, 22f, 0.5f) to Color(0xFFF0BD81),
+            Triple(-94f, 22f, 2.7f) to Color(0xFFD94B38),
+            Triple(-90f, 23f, 4.7f) to Color(0xFFE87A24),
+        )
+        for ((spec, color) in ornamentSpecs) {
+            val (baseY, orbitR, angleOffset) = spec
+            val theta = angleOffset + yaw
+            val oz = cos(theta)
+            if (oz > -0.22f) {
+                val ox = orbitR * sin(theta)
+                val oy = baseY + oz * 5.5f
+                val r = 4.0f * (0.82f + oz * 0.20f)
+                drawCircle(color = color, radius = r, center = Offset(ox, oy))
+                if (oz > 0.05f) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.72f * oz),
+                        radius = r * 0.34f,
+                        center = Offset(ox - r * 0.32f, oy - r * 0.32f),
+                    )
+                }
+            }
+        }
 
-    // Уютный тёплый фонарик на обратной стороне зимней композиции
-    withTransform({
-        translate(left = tx + 42f * treeScale, top = ty + 8f * treeScale)
-        scale(scaleX = treeScale, scaleY = treeScale, pivot = Offset.Zero)
-    }) {
-        // Тёплое свечение фонаря
+        // Объёмная пятиконечная звезда с перспективным поворотом
+        val starCenter = Offset(0f, -145f)
         drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.0f to Color(0x88F0BD81),
-                    0.5f to Color(0x33E87A24),
+                    0.0f to Color(0x88FFE1A8),
+                    0.5f to Color(0x33F0BD81),
                     1.0f to Color.Transparent,
                 ),
-                center = Offset(0f, -38f),
-                radius = 48f,
+                center = starCenter,
+                radius = 18f,
             ),
-            radius = 48f,
-            center = Offset(0f, -38f),
+            radius = 18f,
+            center = starCenter,
         )
-        // Столбик
-        drawRect(
-            color = Color(0xFF2E2218),
-            topLeft = Offset(-3.5f, -30f),
-            size = Size(7f, 44f),
+        val starWidthScale = max(0.26f, abs(cosYaw))
+        val starPath = Path().apply {
+            val outerR = 9.5f
+            val innerR = 4.2f
+            for (k in 0 until 10) {
+                val a = -PI.toFloat() / 2f + k * PI.toFloat() / 5f
+                val rad = if (k % 2 == 0) outerR else innerR
+                val px = starCenter.x + cos(a) * rad * starWidthScale
+                val py = starCenter.y + sin(a) * rad
+                if (k == 0) moveTo(px, py) else lineTo(px, py)
+            }
+            close()
+        }
+        drawPath(path = starPath, color = Color(0xFFF6CB88))
+    }
+}
+
+private fun DrawScope.drawBackTreeAndLantern(
+    tx: Float,
+    ty: Float,
+    treeScale: Float,
+    yaw: Float,
+) {
+    val cosYaw = cos(yaw)
+    val sinYaw = sin(yaw)
+
+    // Локальные координаты дерева и фонарика вращаются вокруг центра композиции
+    val treeLx = -26f
+    val treeLz = -8f
+    val treeRx = treeLx * cosYaw + treeLz * sinYaw
+    val treeRz = -treeLx * sinYaw + treeLz * cosYaw
+
+    val lanternLx = 34f
+    val lanternLz = 12f
+    val lanternRx = lanternLx * cosYaw + lanternLz * sinYaw
+    val lanternRz = -lanternLx * sinYaw + lanternLz * cosYaw
+
+    fun drawLanternOnly() {
+        withTransform({
+            translate(
+                left = tx + lanternRx * treeScale,
+                top = ty + (8f + lanternRz * 0.14f) * treeScale,
+            )
+            scale(scaleX = treeScale, scaleY = treeScale, pivot = Offset.Zero)
+        }) {
+            // Тёплое свечение фонаря
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0x99F0BD81),
+                        0.5f to Color(0x38E87A24),
+                        1.0f to Color.Transparent,
+                    ),
+                    center = Offset(0f, -38f),
+                    radius = 52f,
+                ),
+                radius = 52f,
+                center = Offset(0f, -38f),
+            )
+            // Столбик
+            drawRoundRect(
+                color = Color(0xFF2E2218),
+                topLeft = Offset(-3.5f, -50f),
+                size = Size(7f, 64f),
+                cornerRadius = CornerRadius(2f, 2f),
+            )
+            // Вращающийся кронштейн и подвес плафона
+            val armEndX = 9f * cosYaw - 6f * sinYaw
+            drawLine(
+                color = Color(0xFF2E2218),
+                start = Offset(0f, -49f),
+                end = Offset(armEndX, -49f),
+                strokeWidth = 3.5f,
+                cap = StrokeCap.Round,
+            )
+            val lanternShiftX = armEndX * 0.45f
+            // Плафон фонаря
+            drawRoundRect(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xFFFFF1C9),
+                        0.65f to Color(0xFFF0BD81),
+                        1.0f to Color(0xFFD68938),
+                    ),
+                    center = Offset(lanternShiftX, -39f),
+                    radius = 12f,
+                ),
+                topLeft = Offset(lanternShiftX - 9f, -47f),
+                size = Size(18f, 18f),
+                cornerRadius = CornerRadius(4f, 4f),
+            )
+            // Крышка фонаря и шапочка снега
+            drawRoundRect(
+                color = Color(0xFF1E242B),
+                topLeft = Offset(lanternShiftX - 12f, -52f),
+                size = Size(24f, 6f),
+                cornerRadius = CornerRadius(3f, 3f),
+            )
+            drawOval(
+                color = Color(0xF0F2FAFF),
+                topLeft = Offset(lanternShiftX - 10f, -54f),
+                size = Size(20f, 5f),
+            )
+        }
+    }
+
+    fun drawTreeOnly() {
+        drawChristmasTree(
+            tx = tx + treeRx * treeScale,
+            ty = ty + (treeRz * 0.14f) * treeScale,
+            treeScale = treeScale,
+            yaw = yaw + 1.1f,
         )
-        // Плафон фонаря
-        drawRoundRect(
-            color = Color(0xFFF0BD81),
-            topLeft = Offset(-9f, -48f),
-            size = Size(18f, 18f),
-            cornerRadius = CornerRadius(4f, 4f),
-        )
-        drawRoundRect(
-            color = Color(0xFF1E242B),
-            topLeft = Offset(-12f, -52f),
-            size = Size(24f, 6f),
-            cornerRadius = CornerRadius(3f, 3f),
-        )
+    }
+
+    if (treeRz < lanternRz) {
+        drawTreeOnly()
+        drawLanternOnly()
+    } else {
+        drawLanternOnly()
+        drawTreeOnly()
     }
 }
 
@@ -445,9 +660,11 @@ private fun DrawScope.drawSnowman(
     sx: Float,
     sy: Float,
     snowmanScale: Float,
-    facingCos: Float,
-    facingSin: Float,
+    yaw: Float,
 ) {
+    val facingCos = cos(yaw)
+    val facingSin = sin(yaw)
+
     withTransform({
         translate(left = sx, top = sy)
         scale(scaleX = snowmanScale, scaleY = snowmanScale, pivot = Offset.Zero)
@@ -474,94 +691,226 @@ private fun DrawScope.drawSnowman(
             )
         }
 
+        // Проекция рук-веточек (передние/задние относительно тела)
+        fun projectArm(side: Float, tipY: Float, twigEndY: Float): StickArm {
+            val baseLx = side * 31f
+            val baseLz = 5f
+            val tipLx = side * 68f
+            val tipLz = 16f
+            val twigStartLx = side * 54f
+            val twigStartLz = 12f
+            val twigEndLx = side * 63f
+            val twigEndLz = 19f
+
+            val bx = baseLx * facingCos + baseLz * facingSin
+            val tx = tipLx * facingCos + tipLz * facingSin
+            val tsx = twigStartLx * facingCos + twigStartLz * facingSin
+            val tex = twigEndLx * facingCos + twigEndLz * facingSin
+            val tz = -tipLx * facingSin + tipLz * facingCos
+
+            return StickArm(
+                baseX = bx,
+                baseY = -52f,
+                tipX = tx,
+                tipY = tipY + tz * 0.08f,
+                twigStartX = tsx,
+                twigStartY = -66f + tz * 0.05f,
+                twigEndX = tex,
+                twigEndY = twigEndY + tz * 0.08f,
+                z = tz,
+            )
+        }
+
+        fun drawArm(arm: StickArm) {
+            val stickColor = if (arm.z < 0f) Color(0xFF47301E) else Color(0xFF5B3E28)
+            drawLine(stickColor, Offset(arm.baseX, arm.baseY), Offset(arm.tipX, arm.tipY), strokeWidth = 4.5f, cap = StrokeCap.Round)
+            drawLine(stickColor, Offset(arm.twigStartX, arm.twigStartY), Offset(arm.twigEndX, arm.twigEndY), strokeWidth = 4.0f, cap = StrokeCap.Round)
+        }
+
+        val leftArm = projectArm(side = -1f, tipY = -76f, twigEndY = -82f)
+        val rightArm = projectArm(side = 1f, tipY = -72f, twigEndY = -78f)
+
+        // Хвостик шарфа на спине/груди
+        val scarfColor = Color(0xFFB83A2D)
+        val scarfTailAngle = yaw + 0.42f
+        val scarfTailZ = cos(scarfTailAngle)
+        val scarfTailCenterX = 18f * sin(scarfTailAngle)
+        val scarfTailW = 13f * (0.65f + 0.35f * abs(scarfTailZ))
+
+        fun drawScarfTail() {
+            drawRoundRect(
+                color = if (scarfTailZ < 0f) Color(0xFF8F291F) else scarfColor,
+                topLeft = Offset(scarfTailCenterX - scarfTailW / 2f, -74f),
+                size = Size(scarfTailW, 30f),
+                cornerRadius = CornerRadius(5f, 5f),
+            )
+        }
+
+        // Задние руки рисуются до туловища
+        if (leftArm.z < 0f) drawArm(leftArm)
+        if (rightArm.z < 0f) drawArm(rightArm)
+
+        // Нижний шар
         drawSnowSphere(0f, 14f, 48f)
+
+        // Задний хвостик шарфа прячется за туловищем при виде со спины
+        if (scarfTailZ < 0f) {
+            drawScarfTail()
+        }
+
+        // Средний шар (туловище)
         drawSnowSphere(0f, -48f, 36f)
+
+        // Передние руки рисуются поверх туловища
+        if (leftArm.z >= 0f) drawArm(leftArm)
+        if (rightArm.z >= 0f) drawArm(rightArm)
+
+        // Пуговицы на сфере туловища
+        if (facingCos > -0.15f) {
+            val buttonColor = Color(0xFF1E252B)
+            val buttonRadiusX = 3.6f * max(0.35f, facingCos)
+            val buttonX = 34.5f * facingSin
+            for (by in listOf(-44f, -26f, -8f)) {
+                drawOval(
+                    color = buttonColor,
+                    topLeft = Offset(buttonX - buttonRadiusX, by - 3.6f),
+                    size = Size(buttonRadiusX * 2f, 7.2f),
+                )
+            }
+        }
+
+        // Морковка, выглядывающая из-за силуэта головы на повороте 3/4 со спины
+        val noseBaseX = 25f * facingSin
+        val noseTipX = 6f * facingCos + 48f * facingSin
+        if (facingCos <= -0.08f && abs(noseTipX) > 25.5f) {
+            val backCarrot = Path().apply {
+                moveTo(noseBaseX, -101f)
+                lineTo(noseTipX, -96f)
+                lineTo(noseBaseX, -93f)
+                close()
+            }
+            drawPath(path = backCarrot, color = Color(0xFFD46917))
+        }
+
+        // Голова
         drawSnowSphere(0f, -100f, 26f)
 
-        // Руки-веточки
-        val stickColor = Color(0xFF5B3E28)
-        drawLine(stickColor, Offset(-32f, -52f), Offset(-68f, -76f), strokeWidth = 4.5f, cap = StrokeCap.Round)
-        drawLine(stickColor, Offset(-54f, -67f), Offset(-62f, -82f), strokeWidth = 4.5f, cap = StrokeCap.Round)
-        drawLine(stickColor, Offset(32f, -52f), Offset(68f, -72f), strokeWidth = 4.5f, cap = StrokeCap.Round)
-        drawLine(stickColor, Offset(54f, -64f), Offset(64f, -78f), strokeWidth = 4.5f, cap = StrokeCap.Round)
-
-        // Шарф
-        val scarfColor = Color(0xFFB83A2D)
+        // Воротник шарфа с цилиндрической светотенью
         drawRoundRect(
-            color = scarfColor,
-            topLeft = Offset(-24f, -78f),
-            size = Size(48f, 12f),
-            cornerRadius = CornerRadius(6f, 6f),
+            brush = Brush.horizontalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFF8C271D),
+                    0.45f to Color(0xFFCC4436),
+                    1.0f to Color(0xFF822219),
+                ),
+                startX = -25f,
+                endX = 25f,
+            ),
+            topLeft = Offset(-25f, -79f),
+            size = Size(50f, 13f),
+            cornerRadius = CornerRadius(6.5f, 6.5f),
         )
-        val scarfTailX = (8f * facingCos - 14f * facingSin).coerceIn(-20f, 12f)
-        drawRoundRect(
-            color = scarfColor,
-            topLeft = Offset(scarfTailX, -74f),
-            size = Size(13f, 30f),
-            cornerRadius = CornerRadius(5f, 5f),
+        if (scarfTailZ >= 0f) {
+            drawScarfTail()
+        }
+
+        // Глаза и улыбка оборачиваются вокруг сферической головы
+        val eyeColor = Color(0xFF1A2026)
+        for (eyeOffsetAngle in listOf(-0.36f, 0.36f)) {
+            val eyeTheta = yaw + eyeOffsetAngle
+            val ez = cos(eyeTheta)
+            if (ez > 0.08f) {
+                val ex = 25.2f * sin(eyeTheta)
+                val rx = 3.1f * ez
+                drawOval(
+                    color = eyeColor,
+                    topLeft = Offset(ex - rx, -106f - 3.1f),
+                    size = Size(rx * 2f, 6.2f),
+                )
+                if (ez > 0.42f) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.85f),
+                        radius = 0.9f,
+                        center = Offset(ex - rx * 0.3f, -107.2f),
+                    )
+                }
+            }
+        }
+
+        val smileSpecs = listOf(
+            -0.34f to -92.0f,
+            -0.14f to -89.2f,
+            0.14f to -89.2f,
+            0.34f to -92.0f,
         )
-
-        // Лицевые детали и пуговицы видны, когда снеговик повёрнут к зрителю
-        if (facingCos > -0.15f) {
-            val frontSpread = max(0.25f, facingCos)
-            val faceOffsetX = facingSin * 13f
-            val torsoOffsetX = facingSin * 15f
-
-            val buttonColor = Color(0xFF1E252B)
-            for (by in listOf(-44f, -26f, -8f)) {
-                drawCircle(color = buttonColor, radius = 3.6f, center = Offset(torsoOffsetX, by))
+        for ((angleOffset, syPos) in smileSpecs) {
+            val theta = yaw + angleOffset
+            val sz = cos(theta)
+            if (sz > 0.12f) {
+                val mx = 25.0f * sin(theta)
+                val mr = 1.8f * sz
+                drawOval(
+                    color = eyeColor,
+                    topLeft = Offset(mx - mr, syPos - 1.8f),
+                    size = Size(mr * 2f, 3.6f),
+                )
             }
+        }
 
-            val eyeColor = Color(0xFF1A2026)
-            drawCircle(
-                color = eyeColor,
-                radius = 3.1f,
-                center = Offset(faceOffsetX - 9f * frontSpread, -106f),
-            )
-            drawCircle(
-                color = eyeColor,
-                radius = 3.1f,
-                center = Offset(faceOffsetX + 9f * frontSpread, -106f),
-            )
-
-            val smilePoints = listOf(
-                Offset(faceOffsetX - 9f * frontSpread, -92f),
-                Offset(faceOffsetX - 4f * frontSpread, -89f),
-                Offset(faceOffsetX + 4f * frontSpread, -89f),
-                Offset(faceOffsetX + 9f * frontSpread, -92f),
-            )
-            for (pt in smilePoints) {
-                drawCircle(color = eyeColor, radius = 1.8f, center = pt)
-            }
-
-            val noseTipX = faceOffsetX + facingCos * 23f + facingSin * 6f
+        // Передний/профильный 3D-нос морковкой
+        if (facingCos > -0.08f) {
             val carrotPath = Path().apply {
-                moveTo(faceOffsetX, -101f)
+                moveTo(noseBaseX, -101f)
                 lineTo(noseTipX, -96f)
-                lineTo(faceOffsetX, -93f)
+                lineTo(noseBaseX, -93f)
                 close()
             }
             drawPath(path = carrotPath, color = Color(0xFFE87A24))
+            val baseRx = max(1.8f, 3.6f * abs(facingCos))
+            drawOval(
+                color = Color(0xFFF58D38),
+                topLeft = Offset(noseBaseX - baseRx, -101f),
+                size = Size(baseRx * 2f, 8f),
+            )
         }
 
-        // Цилиндр с золотой лентой
-        val hatColor = Color(0xFF1E242B)
-        drawRoundRect(
-            color = hatColor,
-            topLeft = Offset(-26f, -124f),
-            size = Size(52f, 7f),
-            cornerRadius = CornerRadius(3.5f, 3.5f),
+        // Цилиндр с овальными полями и сдвигающимся бликом
+        drawOval(
+            color = Color(0xFF181D23),
+            topLeft = Offset(-27f, -126f),
+            size = Size(54f, 11f),
         )
         drawRoundRect(
-            color = hatColor,
-            topLeft = Offset(-17f, -152f),
+            brush = Brush.horizontalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFF181D23),
+                    (0.45f + facingSin * 0.12f).coerceIn(0.2f, 0.8f) to Color(0xFF313B46),
+                    1.0f to Color(0xFF14181E),
+                ),
+                startX = -17f,
+                endX = 17f,
+            ),
+            topLeft = Offset(-17f, -153f),
             size = Size(34f, 30f),
             cornerRadius = CornerRadius(4f, 4f),
         )
+        drawOval(
+            color = Color(0xFF2B343E),
+            topLeft = Offset(-17f, -156f),
+            size = Size(34f, 7f),
+        )
         drawRect(
-            color = Color(0xFFF0BD81),
-            topLeft = Offset(-17f, -130f),
-            size = Size(34f, 5f),
+            brush = Brush.horizontalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFFB58851),
+                    0.5f to Color(0xFFF0BD81),
+                    1.0f to Color(0xFF9E703B),
+                ),
+                startX = -17f,
+                endX = 17f,
+            ),
+            topLeft = Offset(-17f, -131f),
+            size = Size(34f, 5.5f),
         )
     }
 }
