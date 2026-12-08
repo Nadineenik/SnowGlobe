@@ -2,13 +2,12 @@ package com.nadinee.snowglobe
 
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -17,6 +16,54 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+
+private const val PITCH_Y = 0.22f
+
+private data class ProjectedPt(
+    val x: Float,
+    val y: Float,
+    val z: Float,
+)
+
+private fun proj3D(
+    lx: Float,
+    ly: Float,
+    lz: Float,
+    cosY: Float,
+    sinY: Float,
+): ProjectedPt {
+    val rx = lx * cosY + lz * sinY
+    val rz = -lx * sinY + lz * cosY
+    return ProjectedPt(
+        x = rx,
+        y = ly + rz * PITCH_Y,
+        z = rz,
+    )
+}
+
+private fun DrawScope.drawPolygon(
+    pts: List<ProjectedPt>,
+    fillColor: Color,
+    strokeColor: Color? = null,
+    strokeWidth: Float = 1.5f,
+) {
+    if (pts.isEmpty()) return
+    val path = Path().apply {
+        moveTo(pts[0].x, pts[0].y)
+        for (i in 1 until pts.size) {
+            lineTo(pts[i].x, pts[i].y)
+        }
+        close()
+    }
+    drawPath(path = path, color = fillColor)
+    if (strokeColor != null) {
+        drawPath(
+            path = path,
+            color = strokeColor,
+            style = Stroke(width = strokeWidth, join = StrokeJoin.Round),
+        )
+    }
+}
 
 internal fun DrawScope.drawVillageBackdrop(
     cx: Float,
@@ -27,7 +74,6 @@ internal fun DrawScope.drawVillageBackdrop(
 ) {
     val parallax = sinYaw * 24f
 
-    // Силуэты альпийских гор на горизонте
     val mtnTopColor = if (warmLight > 0.2f) Color(0xFF22364C) else Color(0xFF2C4763)
     val mtnPath = Path().apply {
         moveTo(cx - domeRadius - 10f, cy + 45f)
@@ -53,7 +99,6 @@ internal fun DrawScope.drawVillageBackdrop(
         ),
     )
 
-    // Снежные гребни гор
     val ridge1 = Path().apply {
         moveTo(cx - 30f + parallax * 0.45f, cy - 78f)
         lineTo(cx - 56f + parallax * 0.45f, cy - 35f)
@@ -71,7 +116,6 @@ internal fun DrawScope.drawVillageBackdrop(
     drawPath(path = ridge1, color = Color(0x42C9E6FF))
     drawPath(path = ridge2, color = Color(0x42C9E6FF))
 
-    // Дальний холм
     val hill1 = Path().apply {
         moveTo(cx - domeRadius - 10f, cy + 48f)
         quadraticTo(cx - 140f + parallax * 0.6f, cy + 4f, cx - 10f + parallax * 0.4f, cy + 42f)
@@ -89,7 +133,6 @@ internal fun DrawScope.drawVillageBackdrop(
         ),
     )
 
-    // Средний холм
     val hill2 = Path().apply {
         moveTo(cx - domeRadius - 10f, cy + 92f)
         quadraticTo(cx - 95f + parallax * 0.8f, cy + 52f, cx + 18f + parallax * 0.5f, cy + 82f)
@@ -107,7 +150,6 @@ internal fun DrawScope.drawVillageBackdrop(
         ),
     )
 
-    // Передний склон
     val frontSlope = Path().apply {
         moveTo(cx - domeRadius - 10f, cy + 148f)
         quadraticTo(cx - 95f - parallax * 0.7f, cy + 114f, cx + 10f - parallax * 0.5f, cy + 132f)
@@ -129,7 +171,6 @@ internal fun DrawScope.drawVillageBackdrop(
         ),
     )
 
-    // Извилистая деревенская тропинка
     val trailPath = Path().apply {
         moveTo(cx - 8f - parallax * 0.4f, cy + 122f)
         quadraticTo(cx - 52f - parallax * 0.5f, cy + 185f, cx - 18f - parallax * 0.6f, cy + 258f)
@@ -171,6 +212,14 @@ internal fun DrawScope.drawCrescentMoon(
     drawCircle(color = cutColor, radius = 20f, center = Offset(mx + 9f, my - 4f))
 }
 
+private data class GiftFace3D(
+    val pts: List<ProjectedPt>,
+    val ribbonA: List<ProjectedPt>,
+    val ribbonB: List<ProjectedPt>,
+    val shade: Float,
+    val z: Float,
+)
+
 internal fun DrawScope.drawGiftBox3D(
     gx: Float,
     gy: Float,
@@ -183,8 +232,9 @@ internal fun DrawScope.drawGiftBox3D(
 ) {
     val cosY = cos(yaw)
     val sinY = sin(yaw)
-    val halfW = (w * 0.5f) * (0.68f + 0.32f * abs(cosY))
-    val sideW = abs(sinY) * (w * 0.34f)
+    val hw = w * 0.5f
+    val hd = w * 0.44f
+    fun p(lx: Float, ly: Float, lz: Float) = proj3D(lx, ly, lz, cosY, sinY)
 
     withTransform({
         translate(left = gx, top = gy)
@@ -192,57 +242,91 @@ internal fun DrawScope.drawGiftBox3D(
     }) {
         drawOval(
             color = Color(0x6B82A8C9),
-            topLeft = Offset(-(halfW + sideW * 0.5f + 4f), -3f),
-            size = Size((halfW + sideW * 0.5f + 4f) * 2f, 14f),
+            topLeft = Offset(-(hw * 1.32f), -4f),
+            size = Size(hw * 2.64f, 16f),
         )
 
-        drawRoundRect(
-            color = boxColor,
-            topLeft = Offset(-halfW, -h),
-            size = Size(halfW * 2f, h),
-            cornerRadius = CornerRadius(4f, 4f),
-        )
+        val faces = listOf(
+            GiftFace3D(
+                pts = listOf(p(-hw, -h, hd), p(hw, -h, hd), p(hw, 0f, hd), p(-hw, 0f, hd)),
+                ribbonA = listOf(p(-3.5f, -h, hd), p(3.5f, -h, hd), p(3.5f, 0f, hd), p(-3.5f, 0f, hd)),
+                ribbonB = listOf(p(-hw, -h * 0.55f - 3f, hd), p(hw, -h * 0.55f - 3f, hd), p(hw, -h * 0.55f + 3f, hd), p(-hw, -h * 0.55f + 3f, hd)),
+                shade = 0f,
+                z = cosY,
+            ),
+            GiftFace3D(
+                pts = listOf(p(hw, -h, -hd), p(-hw, -h, -hd), p(-hw, 0f, -hd), p(hw, 0f, -hd)),
+                ribbonA = listOf(p(3.5f, -h, -hd), p(-3.5f, -h, -hd), p(-3.5f, 0f, -hd), p(3.5f, 0f, -hd)),
+                ribbonB = listOf(p(hw, -h * 0.55f - 3f, -hd), p(-hw, -h * 0.55f - 3f, -hd), p(-hw, -h * 0.55f + 3f, -hd), p(hw, -h * 0.55f + 3f, -hd)),
+                shade = 0.16f,
+                z = -cosY,
+            ),
+            GiftFace3D(
+                pts = listOf(p(-hw, -h, -hd), p(-hw, -h, hd), p(-hw, 0f, hd), p(-hw, 0f, -hd)),
+                ribbonA = listOf(p(-hw, -h, -3.5f), p(-hw, -h, 3.5f), p(-hw, 0f, 3.5f), p(-hw, 0f, -3.5f)),
+                ribbonB = listOf(p(-hw, -h * 0.55f - 3f, -hd), p(-hw, -h * 0.55f - 3f, hd), p(-hw, -h * 0.55f + 3f, hd), p(-hw, -h * 0.55f + 3f, -hd)),
+                shade = 0.24f,
+                z = sinY,
+            ),
+            GiftFace3D(
+                pts = listOf(p(hw, -h, hd), p(hw, -h, -hd), p(hw, 0f, -hd), p(hw, 0f, hd)),
+                ribbonA = listOf(p(hw, -h, 3.5f), p(hw, -h, -3.5f), p(hw, 0f, -3.5f), p(hw, 0f, 3.5f)),
+                ribbonB = listOf(p(hw, -h * 0.55f - 3f, hd), p(hw, -h * 0.55f - 3f, -hd), p(hw, -h * 0.55f + 3f, -hd), p(hw, -h * 0.55f + 3f, hd)),
+                shade = 0.12f,
+                z = -sinY,
+            ),
+        ).filter { it.z > -0.02f }.sortedBy { it.z }
 
-        if (sideW > 2f) {
-            val sideLeft = if (sinY >= 0f) -halfW else halfW - sideW
-            drawRoundRect(
-                color = Color(0x2E000000),
-                topLeft = Offset(sideLeft, -h),
-                size = Size(sideW, h),
-                cornerRadius = CornerRadius(3f, 3f),
-            )
+        for (wall in faces) {
+            drawPolygon(wall.pts, boxColor)
+            if (wall.shade > 0f) {
+                drawPolygon(wall.pts, Color.Black.copy(alpha = wall.shade))
+            }
+            drawPolygon(wall.ribbonA, ribbonColor)
+            drawPolygon(wall.ribbonB, ribbonColor)
         }
 
-        val ribbonX = sinY * halfW * 0.24f
-        drawRect(
-            color = ribbonColor,
-            topLeft = Offset(ribbonX - 3.5f, -h),
-            size = Size(7f, h),
+        val lid = listOf(
+            p(-hw - 1.5f, -h, -hd - 1.5f),
+            p(hw + 1.5f, -h, -hd - 1.5f),
+            p(hw + 1.5f, -h, hd + 1.5f),
+            p(-hw - 1.5f, -h, hd + 1.5f),
         )
-        drawRect(
-            color = ribbonColor,
-            topLeft = Offset(-halfW, -h * 0.55f - 3.5f),
-            size = Size(halfW * 2f, 7f),
+        drawPolygon(lid, boxColor)
+        drawPolygon(lid, Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.15f), 1f)
+
+        drawPolygon(
+            listOf(p(-3.5f, -h, -hd - 1.5f), p(3.5f, -h, -hd - 1.5f), p(3.5f, -h, hd + 1.5f), p(-3.5f, -h, hd + 1.5f)),
+            ribbonColor,
+        )
+        drawPolygon(
+            listOf(p(-hw - 1.5f, -h, -3.5f), p(hw + 1.5f, -h, -3.5f), p(hw + 1.5f, -h, 3.5f), p(-hw - 1.5f, -h, 3.5f)),
+            ribbonColor,
         )
 
+        val bowLeft = p(-6f, -h - 3f, 0f)
+        val bowRight = p(6f, -h - 3f, 0f)
+        val bowCenter = p(0f, -h - 2f, 0f)
+
         withTransform({
-            rotate(degrees = -20f, pivot = Offset(ribbonX - 6f, -h - 3f))
+            rotate(degrees = -20f * cosY, pivot = Offset(bowLeft.x, bowLeft.y))
         }) {
             drawOval(
                 color = ribbonColor,
-                topLeft = Offset(ribbonX - 12.5f, -h - 6.8f),
-                size = Size(13f, 7.6f),
+                topLeft = Offset(bowLeft.x - 6.2f, bowLeft.y - 3.5f),
+                size = Size(12.4f, 7f),
             )
         }
         withTransform({
-            rotate(degrees = 20f, pivot = Offset(ribbonX + 6f, -h - 3f))
+            rotate(degrees = 20f * cosY, pivot = Offset(bowRight.x, bowRight.y))
         }) {
             drawOval(
                 color = ribbonColor,
-                topLeft = Offset(ribbonX - 0.5f, -h - 6.8f),
-                size = Size(13f, 7.6f),
+                topLeft = Offset(bowRight.x - 6.2f, bowRight.y - 3.5f),
+                size = Size(12.4f, 7f),
             )
         }
+        drawCircle(color = ribbonColor, radius = 3.2f, center = Offset(bowCenter.x, bowCenter.y))
     }
 }
 
@@ -409,14 +493,19 @@ internal fun DrawScope.drawDecoratedChalet3D(
 ) {
     val cosY = cos(yaw)
     val sinY = sin(yaw)
-    val frontScale = abs(cosY)
-    val sideScale = abs(sinY)
+    fun p(lx: Float, ly: Float, lz: Float) = proj3D(lx, ly, lz, cosY, sinY)
 
-    val halfFrontW = 104f * (0.28f + 0.72f * frontScale)
-    val sideDepth = 52f * sideScale
-    val totalHalfW = halfFrontW + sideDepth * 0.5f
-    val frontShiftX = sinY * sideDepth * 0.45f
-    val isFrontVisible = cosY >= -0.05f
+    val hw = 98f
+    val hd = 64f
+    val baseY = 22f
+    val midY = -42f
+    val eaveY = -104f
+    val ridgeY = -194f
+
+    val roofW = hw + 28f
+    val roofD = hd + 14f
+    val roofEaveY = -92f
+    val roofRidgeY = -200f
 
     withTransform({
         translate(left = hx, top = hy)
@@ -424,240 +513,261 @@ internal fun DrawScope.drawDecoratedChalet3D(
     }) {
         drawOval(
             color = Color(0x5C82A8C9),
-            topLeft = Offset(-(totalHalfW + 16f), 11f),
-            size = Size((totalHalfW + 16f) * 2f, 30f),
+            topLeft = Offset(-126f, 6f),
+            size = Size(252f, 44f),
         )
 
-        // Каменный дымоход и анимация дыма
-        val chimX = 68f * cosY - 22f * sinY
-        drawRect(
-            color = Color(0xFF524D4A),
-            topLeft = Offset(chimX - 13f, -178f),
-            size = Size(26f, 60f),
-        )
-        drawRoundRect(
-            color = Color(0xFFF2F9FF),
-            topLeft = Offset(chimX - 17f, -183f),
-            size = Size(34f, 9f),
-            cornerRadius = CornerRadius(4f, 4f),
-        )
+        fun drawGableEndWall(zSide: Float, isFront: Boolean, facingZ: Float) {
+            val stoneQuad = listOf(p(-hw, midY, zSide), p(hw, midY, zSide), p(hw, baseY, zSide), p(-hw, baseY, zSide))
+            drawPolygon(stoneQuad, if (isFront) Color(0xFF5D5753) else Color(0xFF504A46))
 
-        val t = elapsedSec * 1.1f
-        val puffCount = if (isHeroDetail) 4 else 3
-        for (i in 0 until puffCount) {
-            val offset = (t + i * 0.65f) % 2.6f
-            val puffY = -194f - offset * 26f
-            val puffX = chimX + sin(offset * 2.5f + hx * 0.02f) * 7f
-            val puffR = (if (isHeroDetail) 7f else 5.5f) + offset * 3.8f
-            val puffA = (0.36f - offset * 0.13f).coerceAtLeast(0f)
+            for (sy in listOf(-28f, -12f, 4f)) {
+                val a = p(-hw, sy, zSide)
+                val b = p(hw, sy, zSide)
+                drawLine(Color(0x571C1816), Offset(a.x, a.y), Offset(b.x, b.y), strokeWidth = 1.4f)
+            }
+
+            val upperQuad = listOf(p(-hw, eaveY, zSide), p(hw, eaveY, zSide), p(hw, midY, zSide), p(-hw, midY, zSide))
+            drawPolygon(upperQuad, wallTone)
+            if (!isFront) {
+                drawPolygon(upperQuad, Color.Black.copy(alpha = 0.1f))
+            }
+
+            val gablePts = listOf(p(-hw, eaveY, zSide), p(0f, ridgeY, zSide), p(hw, eaveY, zSide))
+            drawPolygon(gablePts, Color(0xFF543A2A))
+
+            val beamW = max(3.5f, 7f * abs(facingZ))
+            fun drawBeam(x1: Float, y1: Float, x2: Float, y2: Float) {
+                val a = p(x1, y1, zSide)
+                val b = p(x2, y2, zSide)
+                drawLine(timberTone, Offset(a.x, a.y), Offset(b.x, b.y), strokeWidth = beamW, cap = StrokeCap.Butt)
+            }
+            drawBeam(-hw + 3f, eaveY, -hw + 3f, midY)
+            drawBeam(hw - 3f, eaveY, hw - 3f, midY)
+            drawBeam(0f, eaveY, 0f, midY)
+            drawBeam(-hw, midY, hw, midY)
+            drawBeam(-hw, eaveY, hw, eaveY)
+            drawBeam(-hw + 4f, midY, -hw * 0.62f, eaveY)
+            drawBeam(hw - 4f, midY, hw * 0.62f, eaveY)
+
+            val glowCenter = p(0f, -42f, zSide)
+            val winGlowAlpha = (0.26f + 0.24f * warmLight) * abs(facingZ)
             drawCircle(
-                color = Color(0xFFDCECF8).copy(alpha = puffA),
-                radius = puffR,
-                center = Offset(puffX, puffY),
-            )
-        }
-
-        // Боковая стена при 3D-повороте
-        if (sideDepth > 4f) {
-            val sideLeft = if (sinY >= 0f) -totalHalfW else totalHalfW - sideDepth
-            drawRect(color = Color(0xFF4A4440), topLeft = Offset(sideLeft, -42f), size = Size(sideDepth, 64f))
-            drawRect(color = Color(0xFF9D8873), topLeft = Offset(sideLeft, -104f), size = Size(sideDepth, 62f))
-            drawRect(color = timberTone, topLeft = Offset(sideLeft, -44f), size = Size(sideDepth, 7f))
-
-            if (sideDepth > 18f) {
-                val swx = sideLeft + sideDepth * 0.28f
-                val sww = sideDepth * 0.44f
-                drawRect(
-                    color = Color(0xFFFFD27D).copy(alpha = 0.72f + 0.28f * warmLight),
-                    topLeft = Offset(swx, -86f),
-                    size = Size(sww, 26f),
-                )
-                drawRect(
-                    color = timberTone,
-                    topLeft = Offset(swx, -86f),
-                    size = Size(sww, 26f),
-                    style = Stroke(width = 2f),
-                )
-            }
-        }
-
-        val faceLeft = frontShiftX - halfFrontW
-        val faceW = halfFrontW * 2f
-
-        // Первый каменный этаж
-        drawRoundRect(
-            color = if (isFrontVisible) Color(0xFF5D5753) else Color(0xFF4E4946),
-            topLeft = Offset(faceLeft - 2f, -42f),
-            size = Size(faceW + 4f, 64f),
-            cornerRadius = CornerRadius(4f, 4f),
-        )
-        for (sy in listOf(-28f, -14f, 0f)) {
-            drawLine(
-                color = Color(0x591E1A18),
-                start = Offset(faceLeft, sy),
-                end = Offset(faceLeft + faceW, sy),
-                strokeWidth = 1.5f,
-            )
-        }
-
-        // Верхний фахверковый фасад
-        drawRect(color = wallTone, topLeft = Offset(faceLeft, -104f), size = Size(faceW, 62f))
-
-        val beamW = max(5f, 10f * (0.45f + 0.55f * frontScale))
-        drawRect(color = timberTone, topLeft = Offset(faceLeft - 2f, -104f), size = Size(beamW, 64f))
-        drawRect(color = timberTone, topLeft = Offset(faceLeft + faceW - beamW + 2f, -104f), size = Size(beamW, 64f))
-        drawRect(color = timberTone, topLeft = Offset(frontShiftX - beamW * 0.5f, -104f), size = Size(beamW, 64f))
-        drawRect(color = timberTone, topLeft = Offset(faceLeft - 2f, -44f), size = Size(faceW + 4f, 8f))
-
-        if (frontScale > 0.32f) {
-            val diagStroke = max(3f, 5.5f * frontScale)
-            drawLine(timberTone, Offset(faceLeft + 4f, -44f), Offset(faceLeft + faceW * 0.18f, -102f), strokeWidth = diagStroke)
-            drawLine(timberTone, Offset(faceLeft + faceW - 4f, -44f), Offset(faceLeft + faceW * 0.82f, -102f), strokeWidth = diagStroke)
-        }
-
-        val winGlowAlpha = (0.28f + 0.24f * warmLight) * (0.5f + 0.5f * frontScale)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.0f to Color(0xFFFFD180).copy(alpha = winGlowAlpha),
-                    1.0f to Color.Transparent,
-                ),
-                center = Offset(frontShiftX, -42f),
-                radius = 130f,
-            ),
-            radius = 130f,
-            center = Offset(frontShiftX, -42f),
-        )
-
-        val winPaneColor = if (warmLight > 0.2f) Color(0xFFFFE08E) else Color(0xFFFFD27D)
-        if (frontScale > 0.24f) {
-            val wScale = 0.28f + 0.72f * frontScale
-            val winCoords = listOf(
-                floatArrayOf(-80f, -88f, 36f, 32f),
-                floatArrayOf(44f, -88f, 36f, 32f),
-                floatArrayOf(-82f, -26f, 38f, 34f),
-                floatArrayOf(44f, -26f, 38f, 34f),
-            )
-            for (wc in winCoords) {
-                val wx = frontShiftX + wc[0] * wScale
-                val wy = wc[1]
-                val ww = wc[2] * wScale
-                val wh = wc[3]
-                val shutterW = 7.5f * wScale
-
-                drawRect(color = Color(0xFF382419), topLeft = Offset(wx - shutterW - 1f, wy), size = Size(shutterW, wh))
-                drawRect(color = Color(0xFF382419), topLeft = Offset(wx + ww + 1f, wy), size = Size(shutterW, wh))
-                drawRect(color = winPaneColor, topLeft = Offset(wx, wy), size = Size(ww, wh))
-                drawRect(color = timberTone, topLeft = Offset(wx, wy), size = Size(ww, wh), style = Stroke(width = 2.2f))
-                drawLine(timberTone, Offset(wx + ww / 2f, wy), Offset(wx + ww / 2f, wy + wh), strokeWidth = 2.2f)
-                drawLine(timberTone, Offset(wx, wy + wh / 2f), Offset(wx + ww, wy + wh / 2f), strokeWidth = 2.2f)
-            }
-        }
-
-        // Резной деревянный балкон со снегом
-        drawRect(color = Color(0xFF4E3422), topLeft = Offset(faceLeft - 6f, -46f), size = Size(faceW + 12f, 7f))
-        val balStep = max(9f, 14f * (0.4f + 0.6f * frontScale))
-        var bx = faceLeft
-        while (bx <= faceLeft + faceW) {
-            drawRect(color = Color(0xFF4E3422), topLeft = Offset(bx, -60f), size = Size(3.5f, 14f))
-            bx += balStep
-        }
-        drawRect(color = Color(0xFF4E3422), topLeft = Offset(faceLeft - 6f, -62f), size = Size(faceW + 12f, 4f))
-        drawRect(color = Color(0xFFEEF7FF), topLeft = Offset(faceLeft - 6f, -65f), size = Size(faceW + 12f, 3f))
-
-        // Арочная дубовая дверь с рождественским венком
-        if (isFrontVisible && frontScale > 0.25f) {
-            val doorW = 40f * (0.28f + 0.72f * frontScale)
-            val archR = CornerRadius(18f * frontScale, 18f * frontScale)
-            val doorPath = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        rect = Rect(frontShiftX - doorW / 2f, -28f, frontShiftX + doorW / 2f, 22f),
-                        topLeft = archR,
-                        topRight = archR,
-                        bottomLeft = CornerRadius.Zero,
-                        bottomRight = CornerRadius.Zero,
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xFFFFD180).copy(alpha = winGlowAlpha),
+                        1.0f to Color.Transparent,
                     ),
-                )
-            }
-            drawPath(path = doorPath, color = Color(0xFF3E271B))
-            drawPath(path = doorPath, color = Color(0xFF2A1A12), style = Stroke(width = 2.5f))
+                    center = Offset(glowCenter.x, glowCenter.y),
+                    radius = 120f,
+                ),
+                radius = 120f,
+                center = Offset(glowCenter.x, glowCenter.y),
+            )
 
-            if (frontScale > 0.4f) {
-                val wrx = 10f * frontScale
+            val winColor = if (warmLight > 0.2f) Color(0xFFFFE08E) else Color(0xFFFFD27D)
+            fun drawWindow3D(wx1: Float, wy1: Float, wx2: Float, wy2: Float, withShutters: Boolean) {
+                if (withShutters) {
+                    val sw = 7.5f
+                    drawPolygon(listOf(p(wx1 - sw, wy1, zSide), p(wx1 - 1f, wy1, zSide), p(wx1 - 1f, wy2, zSide), p(wx1 - sw, wy2, zSide)), Color(0xFF382419))
+                    drawPolygon(listOf(p(wx2 + 1f, wy1, zSide), p(wx2 + sw, wy1, zSide), p(wx2 + sw, wy2, zSide), p(wx2 + 1f, wy2, zSide)), Color(0xFF382419))
+                }
+                val wPts = listOf(p(wx1, wy1, zSide), p(wx2, wy1, zSide), p(wx2, wy2, zSide), p(wx1, wy2, zSide))
+                drawPolygon(wPts, winColor, timberTone, 2f)
+
+                val mx1 = p((wx1 + wx2) * 0.5f, wy1, zSide)
+                val mx2 = p((wx1 + wx2) * 0.5f, wy2, zSide)
+                val my1 = p(wx1, (wy1 + wy2) * 0.5f, zSide)
+                val my2 = p(wx2, (wy1 + wy2) * 0.5f, zSide)
+                drawLine(timberTone, Offset(mx1.x, mx1.y), Offset(mx2.x, mx2.y), strokeWidth = 1.6f)
+                drawLine(timberTone, Offset(my1.x, my1.y), Offset(my2.x, my2.y), strokeWidth = 1.6f)
+            }
+
+            drawWindow3D(-76f, -88f, -42f, -56f, true)
+            drawWindow3D(42f, -88f, 76f, -56f, true)
+            drawWindow3D(-78f, -26f, -42f, 8f, true)
+            drawWindow3D(42f, -26f, 78f, 8f, true)
+            drawWindow3D(-13f, -148f, 13f, -122f, false)
+
+            // 3D Балкон
+            val balOutZ = if (isFront) zSide + 14f else zSide - 12f
+            val balW = hw + 8f
+            drawPolygon(
+                listOf(p(-balW, -46f, zSide), p(balW, -46f, zSide), p(balW, -46f, balOutZ), p(-balW, -46f, balOutZ)),
+                Color(0xFF4E3422),
+            )
+            var bx = -balW + 6f
+            while (bx <= balW - 6f) {
+                val bBot = p(bx, -46f, balOutZ)
+                val bTop = p(bx, -61f, balOutZ)
+                drawLine(Color(0xFF4E3422), Offset(bBot.x, bBot.y), Offset(bTop.x, bTop.y), strokeWidth = 3f)
+                bx += 14f
+            }
+            val railL = p(-balW, -62f, balOutZ)
+            val railR = p(balW, -62f, balOutZ)
+            drawLine(Color(0xFF4E3422), Offset(railL.x, railL.y), Offset(railR.x, railR.y), strokeWidth = 4f)
+            val snowL = p(-balW, -64.5f, balOutZ)
+            val snowR = p(balW, -64.5f, balOutZ)
+            drawLine(Color(0xFFEEF7FF), Offset(snowL.x, snowL.y), Offset(snowR.x, snowR.y), strokeWidth = 2.6f)
+
+            if (isFront) {
+                val doorPts = listOf(p(-18f, -26f, zSide), p(18f, -26f, zSide), p(18f, baseY, zSide), p(-18f, baseY, zSide))
+                drawPolygon(doorPts, Color(0xFF3E271B), Color(0xFF2A1A12), 2.2f)
+                val archTop = p(0f, -32f, zSide)
+                val archL = p(-18f, -25f, zSide)
+                val archR = p(18f, -25f, zSide)
+                val archPath = Path().apply {
+                    moveTo(archL.x, archL.y)
+                    quadraticTo(archTop.x, archTop.y - 6f, archR.x, archR.y)
+                    close()
+                }
+                drawPath(path = archPath, color = Color(0xFF3E271B))
+
+                val wreathCenter = p(0f, -6f, zSide)
+                val wrx = max(3f, 9.5f * abs(facingZ))
                 drawOval(
                     color = Color(0xFF1F4D3F),
-                    topLeft = Offset(frontShiftX - wrx, -16f),
-                    size = Size(wrx * 2f, 20f),
-                    style = Stroke(width = 5f),
+                    topLeft = Offset(wreathCenter.x - wrx, wreathCenter.y - 9.5f),
+                    size = Size(wrx * 2f, 19f),
+                    style = Stroke(width = 4.8f),
                 )
-                drawCircle(color = Color(0xFFC93B2B), radius = 3.5f, center = Offset(frontShiftX, 3f))
+                val bowPt = p(0f, 3f, zSide)
+                drawCircle(color = Color(0xFFC93B2B), radius = 3.2f, center = Offset(bowPt.x, bowPt.y))
             }
         }
 
-        // Скатная альпийская крыша и фронтон
-        val roofOverhang = 32f * (0.35f + 0.65f * frontScale)
-        val roofLeftX = faceLeft - roofOverhang
-        val roofRightX = faceLeft + faceW + roofOverhang
-        val apexX = frontShiftX
+        fun drawSideWall(xSide: Float, isLeft: Boolean) {
+            val z1 = if (isLeft) -hd else hd
+            val z2 = if (isLeft) hd else -hd
+            val stoneQuad = listOf(p(xSide, midY, z1), p(xSide, midY, z2), p(xSide, baseY, z2), p(xSide, baseY, z1))
+            drawPolygon(stoneQuad, Color(0xFF47423E))
 
-        val roofEaves = Path().apply {
-            moveTo(apexX, -196f)
-            lineTo(roofLeftX, -98f)
-            lineTo(roofLeftX + 12f, -90f)
-            lineTo(apexX, -178f)
-            lineTo(roofRightX - 12f, -90f)
-            lineTo(roofRightX, -98f)
-            close()
+            for (sy in listOf(-28f, -12f, 4f)) {
+                val a = p(xSide, sy, z1)
+                val b = p(xSide, sy, z2)
+                drawLine(Color(0x57191614), Offset(a.x, a.y), Offset(b.x, b.y), strokeWidth = 1.4f)
+            }
+
+            val upperQuad = listOf(p(xSide, eaveY, z1), p(xSide, eaveY, z2), p(xSide, midY, z2), p(xSide, midY, z1))
+            drawPolygon(upperQuad, Color(0xFFAE9881))
+
+            val sideBeams = listOf(
+                floatArrayOf(-hd, midY, hd, midY),
+                floatArrayOf(-hd, eaveY, hd, eaveY),
+                floatArrayOf(-hd + 3f, eaveY, -hd + 3f, midY),
+                floatArrayOf(0f, eaveY, 0f, midY),
+                floatArrayOf(hd - 3f, eaveY, hd - 3f, midY),
+            )
+            for (b in sideBeams) {
+                val pa = p(xSide, b[1], b[0])
+                val pb = p(xSide, b[3], b[2])
+                drawLine(timberTone, Offset(pa.x, pa.y), Offset(pb.x, pb.y), strokeWidth = 5f)
+            }
+
+            val winColor = if (warmLight > 0.2f) Color(0xFFFFE08E) else Color(0xFFFFD27D)
+            for ((zStart, zEnd) in listOf(-44f to -14f, 14f to 44f)) {
+                drawPolygon(listOf(p(xSide, -88f, zStart), p(xSide, -88f, zEnd), p(xSide, -56f, zEnd), p(xSide, -56f, zStart)), winColor, timberTone, 2f)
+                drawPolygon(listOf(p(xSide, -26f, zStart), p(xSide, -26f, zEnd), p(xSide, 8f, zEnd), p(xSide, 8f, zStart)), winColor, timberTone, 2f)
+            }
         }
-        drawPath(path = roofEaves, color = Color(0xFF2B1D17))
 
-        val gablePath = Path().apply {
-            moveTo(apexX, -178f)
-            lineTo(faceLeft, -104f)
-            lineTo(faceLeft + faceW, -104f)
-            close()
-        }
-        drawPath(path = gablePath, color = Color(0xFF543A2A))
+        val wallList = mutableListOf<Pair<Float, () -> Unit>>()
+        if (cosY > -0.02f) wallList.add(cosY to { drawGableEndWall(hd, true, cosY) })
+        if (-cosY > -0.02f) wallList.add(-cosY to { drawGableEndWall(-hd, false, -cosY) })
+        if (sinY > -0.02f) wallList.add(sinY to { drawSideWall(-hw, true) })
+        if (-sinY > -0.02f) wallList.add(-sinY to { drawSideWall(hw, false) })
+        wallList.sortedBy { it.first }.forEach { it.second() }
 
-        val snowRoofPath = Path().apply {
-            moveTo(apexX, -202f)
-            lineTo(roofLeftX - 4f, -102f)
-            quadraticTo((roofLeftX + apexX) * 0.5f, -88f, apexX, -184f)
-            quadraticTo((roofRightX + apexX) * 0.5f, -88f, roofRightX + 4f, -102f)
-            close()
-        }
-        drawPath(path = snowRoofPath, color = Color(0xFFF2F9FF))
+        fun drawChimney3D() {
+            val cx0 = 56f
+            val cz0 = -12f
+            val cw = 13f
+            val cTopY = -182f
+            val cBotY = -114f
 
-        if (frontScale > 0.25f) {
-            val atticW = 28f * (0.3f + 0.7f * frontScale)
-            val atticR = CornerRadius(14f * frontScale, 14f * frontScale)
-            val atticPath = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        rect = Rect(apexX - atticW / 2f, -148f, apexX + atticW / 2f, -120f),
-                        topLeft = atticR,
-                        topRight = atticR,
-                        bottomLeft = CornerRadius(2f, 2f),
-                        bottomRight = CornerRadius(2f, 2f),
-                    ),
+            val cWalls = listOf(
+                Triple(listOf(p(cx0 - cw, cTopY, cz0 + cw), p(cx0 + cw, cTopY, cz0 + cw), p(cx0 + cw, cBotY, cz0 + cw), p(cx0 - cw, cBotY, cz0 + cw)), Color(0xFF5A5450), cosY),
+                Triple(listOf(p(cx0 + cw, cTopY, cz0 - cw), p(cx0 - cw, cTopY, cz0 - cw), p(cx0 - cw, cBotY, cz0 - cw), p(cx0 + cw, cBotY, cz0 - cw)), Color(0xFF484340), -cosY),
+                Triple(listOf(p(cx0 - cw, cTopY, cz0 - cw), p(cx0 - cw, cTopY, cz0 + cw), p(cx0 - cw, cBotY, cz0 + cw), p(cx0 - cw, cBotY, cz0 - cw)), Color(0xFF443F3C), sinY),
+                Triple(listOf(p(cx0 + cw, cTopY, cz0 + cw), p(cx0 + cw, cTopY, cz0 - cw), p(cx0 + cw, cBotY, cz0 - cw), p(cx0 + cw, cBotY, cz0 + cw)), Color(0xFF524D4A), -sinY),
+            ).filter { it.third > -0.05f }.sortedBy { it.third }
+
+            for ((pts, shade, _) in cWalls) {
+                drawPolygon(pts, shade)
+            }
+
+            val cap = listOf(
+                p(cx0 - cw - 3f, cTopY, cz0 - cw - 3f),
+                p(cx0 + cw + 3f, cTopY, cz0 - cw - 3f),
+                p(cx0 + cw + 3f, cTopY, cz0 + cw + 3f),
+                p(cx0 - cw - 3f, cTopY, cz0 + cw + 3f),
+            )
+            drawPolygon(cap, Color(0xFFF2FAFF), Color(0xFFC9DDF0), 1f)
+
+            val chimTop = p(cx0, cTopY - 4f, cz0)
+            val t = elapsedSec * 1.1f
+            val puffCount = if (isHeroDetail) 4 else 3
+            for (i in 0 until puffCount) {
+                val offset = (t + i * 0.65f) % 2.6f
+                val puffY = chimTop.y - 10f - offset * 26f
+                val puffX = chimTop.x + sin(offset * 2.5f + hx * 0.02f) * 7f
+                val puffR = (if (isHeroDetail) 7f else 5.5f) + offset * 3.8f
+                val puffA = (0.36f - offset * 0.13f).coerceAtLeast(0f)
+                drawCircle(
+                    color = Color(0xFFDCECF8).copy(alpha = puffA),
+                    radius = puffR,
+                    center = Offset(puffX, puffY),
                 )
             }
-            drawPath(path = atticPath, color = winPaneColor)
-            drawPath(path = atticPath, color = Color(0xFF3E271B), style = Stroke(width = 2.2f))
         }
 
-        // Мерцающая праздничная гирлянда под крышей
-        if (isHeroDetail && frontScale > 0.28f) {
+        val leftRoofCenter = p(-roofW * 0.5f, (roofRidgeY + roofEaveY) * 0.5f, 0f)
+        val rightRoofCenter = p(roofW * 0.5f, (roofRidgeY + roofEaveY) * 0.5f, 0f)
+
+        fun drawRoofSlope(isLeft: Boolean) {
+            val xEave = if (isLeft) -roofW else roofW
+            val underPts = listOf(
+                p(0f, roofRidgeY + 8f, -roofD),
+                p(0f, roofRidgeY + 8f, roofD),
+                p(xEave, roofEaveY + 6f, roofD),
+                p(xEave, roofEaveY + 6f, -roofD),
+            )
+            drawPolygon(underPts, Color(0xFF2B1D17))
+
+            val snowPts = listOf(
+                p(0f, roofRidgeY, -roofD),
+                p(0f, roofRidgeY, roofD),
+                p(xEave, roofEaveY, roofD),
+                p(xEave, roofEaveY, -roofD),
+            )
+            val slopeTone = if (isLeft) {
+                if (sinY > 0f) Color(0xFFF4FAFF) else Color(0xFFDCECF9)
+            } else {
+                if (sinY < 0f) Color(0xFFF4FAFF) else Color(0xFFDCECF9)
+            }
+            drawPolygon(snowPts, slopeTone, Color(0xFFB6CFE5), 1.4f)
+        }
+
+        val chimCenter = p(56f, -150f, -12f)
+        listOf(
+            leftRoofCenter.z to { drawRoofSlope(true) },
+            rightRoofCenter.z to { drawRoofSlope(false) },
+            (chimCenter.z + 22f) to { drawChimney3D() },
+        ).sortedBy { it.first }.forEach { it.second() }
+
+        if (isHeroDetail) {
             val lightColors = listOf(Color(0xFFF0BD81), Color(0xFFE87A24), Color(0xFFC93B2B), Color(0xFFA1CCED))
             val pulse = 0.7f + 0.3f * sin(elapsedSec * 4.0f)
             val phaseShift = (elapsedSec * 2f).toInt()
+            val activeZ = if (cosY >= 0f) roofD else -roofD
             for (i in -5..5) {
-                val lx = apexX + i * 22f * (0.32f + 0.68f * frontScale)
-                val ly = -102f - (5 - abs(i)) * 13f
+                val frac = abs(i) / 5f
+                val lx = (i / 5f) * (roofW - 8f)
+                val ly = roofRidgeY + 12f + frac * (roofEaveY - roofRidgeY - 4f)
+                val pt = p(lx, ly, activeZ)
                 val color = lightColors[(i + 5) % lightColors.size]
                 val alpha = if ((i + phaseShift) % 2 == 0) 1f else pulse
-                drawCircle(color = color.copy(alpha = alpha), radius = 4f, center = Offset(lx, ly))
+                drawCircle(color = color.copy(alpha = alpha), radius = 4f, center = Offset(pt.x, pt.y))
             }
         }
     }
@@ -672,117 +782,226 @@ internal fun DrawScope.drawSleighAndReindeer3D(
 ) {
     val cosY = cos(yaw)
     val sinY = sin(yaw)
-    val dir = if (cosY >= 0f) 1f else -1f
-    val widthScale = max(0.28f, abs(cosY))
+    fun p(lx: Float, ly: Float, lz: Float) = proj3D(lx, ly, lz, cosY, sinY)
 
     withTransform({
-        translate(left = sx, top = sy + sinY * 4f)
-        scale(scaleX = sleighScale * dir * widthScale, scaleY = sleighScale, pivot = Offset.Zero)
+        translate(left = sx, top = sy)
+        scale(scaleX = sleighScale, scaleY = sleighScale, pivot = Offset.Zero)
     }) {
-        drawOval(color = Color(0x7382A8C9), topLeft = Offset(-137f, 10f), size = Size(184f, 24f))
-        drawOval(color = Color(0x7382A8C9), topLeft = Offset(69f, 14f), size = Size(92f, 20f))
+        val sleighShadow = p(-46f, 22f, 0f)
+        val deerShadow = p(114f, 24f, 0f)
+        val shadowScaleX = max(0.38f, abs(cosY))
+        val sRx = 90f * shadowScaleX + 18f
+        val dRx = 46f * shadowScaleX + 16f
+        drawOval(
+            color = Color(0x7082A8C9),
+            topLeft = Offset(sleighShadow.x - sRx, sleighShadow.y - 13f),
+            size = Size(sRx * 2f, 26f),
+        )
+        drawOval(
+            color = Color(0x7082A8C9),
+            topLeft = Offset(deerShadow.x - dRx, deerShadow.y - 11f),
+            size = Size(dRx * 2f, 22f),
+        )
 
-        // Мешок с подарками
-        withTransform({
-            rotate(degrees = -8.6f, pivot = Offset(-96f, -34f))
-        }) {
-            drawOval(color = Color(0xFF2E5E4E), topLeft = Offset(-126f, -66f), size = Size(60f, 64f))
-        }
-        drawRect(color = Color(0xFFF0BD81), topLeft = Offset(-108f, -62f), size = Size(24f, 6f))
-
-        // Корпус саней
-        val sleighPath = Path().apply {
-            moveTo(-132f, -32f)
-            lineTo(-82f, -32f)
-            quadraticTo(-56f, -12f, -26f, -16f)
-            lineTo(28f, -28f)
-            quadraticTo(36f, 4f, 4f, 10f)
-            lineTo(-104f, 10f)
-            quadraticTo(-132f, 4f, -132f, -32f)
-            close()
-        }
-        drawPath(path = sleighPath, color = Color(0xFFA82820))
-        drawPath(path = sleighPath, color = Color(0xFFF0BD81), style = Stroke(width = 4f))
-
-        // Полозья саней
-        val runnerPath = Path().apply {
-            moveTo(-136f, 20f)
-            lineTo(26f, 20f)
-            quadraticTo(44f, 20f, 48f, 2f)
-            moveTo(-94f, 10f)
-            lineTo(-94f, 20f)
-            moveTo(-12f, 10f)
-            lineTo(-12f, 20f)
-        }
-        drawPath(path = runnerPath, color = Color(0xFFD2A269), style = Stroke(width = 5f, cap = StrokeCap.Round))
-
-        // Дед Мороз
-        withTransform({
-            translate(left = -34f, top = -36f)
-        }) {
-            drawOval(color = Color(0xFFB83A2D), topLeft = Offset(-24f, -22f), size = Size(48f, 56f))
-            drawRoundRect(
-                color = Color(0xFFF4FAFF),
-                topLeft = Offset(-22f, -16f),
-                size = Size(44f, 10f),
-                cornerRadius = CornerRadius(5f, 5f),
-            )
-            drawCircle(color = Color(0xFFFAD3BA), radius = 13f, center = Offset(2f, -28f))
-            val beard = Path().apply {
-                moveTo(-10f, -24f)
-                quadraticTo(4f, 2f, 18f, -20f)
-                close()
+        fun drawRunner(zSide: Float) {
+            val pts = listOf(p(-134f, 20f, zSide), p(24f, 20f, zSide), p(44f, 16f, zSide), p(48f, 2f, zSide))
+            val path = Path().apply {
+                moveTo(pts[0].x, pts[0].y)
+                lineTo(pts[1].x, pts[1].y)
+                quadraticTo(pts[2].x, pts[2].y, pts[3].x, pts[3].y)
             }
-            drawPath(path = beard, color = Color.White)
+            drawPath(
+                path = path,
+                color = Color(0xFFD2A269),
+                style = Stroke(width = 4.8f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+            for (sxLeg in listOf(-92f, -12f)) {
+                val top = p(sxLeg, 8f, zSide)
+                val bot = p(sxLeg, 20f, zSide)
+                drawLine(Color(0xFFD2A269), Offset(top.x, top.y), Offset(bot.x, bot.y), strokeWidth = 4.8f, cap = StrokeCap.Round)
+            }
+        }
+
+        fun drawSleighSide(zSide: Float, isDarker: Boolean) {
+            val pts = listOf(
+                p(-128f, -32f, zSide),
+                p(-82f, -32f, zSide),
+                p(-42f, -14f, zSide),
+                p(26f, -26f, zSide),
+                p(24f, 8f, zSide),
+                p(-104f, 8f, zSide),
+                p(-126f, -2f, zSide),
+            )
+            drawPolygon(pts, if (isDarker) Color(0xFF8E1E18) else Color(0xFFA82820), Color(0xFFF0BD81), 3.4f)
+        }
+
+        fun drawSleighFrontOrBack(xPos: Float, yTop: Float, yBot: Float, zHalf: Float, fill: Color) {
+            drawPolygon(
+                listOf(p(xPos, yTop, -zHalf), p(xPos, yTop, zHalf), p(xPos, yBot, zHalf), p(xPos, yBot, -zHalf)),
+                fill,
+                Color(0xFFF0BD81),
+                2.8f,
+            )
+        }
+
+        fun drawGiftSack() {
+            val sackCenter = p(-94f, -30f, 0f)
+            val tiePt = p(-94f, -56f, 0f)
+            val rx = 26f * (0.72f + 0.28f * abs(cosY))
+            withTransform({
+                rotate(degrees = -5.7f * cosY, pivot = Offset(sackCenter.x, sackCenter.y))
+            }) {
+                drawOval(
+                    color = Color(0xFF2E5E4E),
+                    topLeft = Offset(sackCenter.x - rx, sackCenter.y - 28f),
+                    size = Size(rx * 2f, 56f),
+                )
+            }
+            drawRoundRect(
+                color = Color(0xFFF0BD81),
+                topLeft = Offset(tiePt.x - 11f, tiePt.y - 3f),
+                size = Size(22f, 6f),
+                cornerRadius = CornerRadius(3f, 3f),
+            )
+        }
+
+        fun drawFatherFrost3D() {
+            val base = p(-34f, -26f, 0f)
+            val coatRx = 22f * (0.78f + 0.22f * abs(sinY))
+            drawOval(
+                color = Color(0xFFB83A2D),
+                topLeft = Offset(base.x - coatRx, base.y - 26f),
+                size = Size(coatRx * 2f, 52f),
+            )
+
+            val dirToCam = -sinY
+            if (dirToCam > -0.25f) {
+                val stripX = base.x + 16f * cos(-yaw)
+                val stripW = 8f * max(0.35f, abs(dirToCam))
+                drawRoundRect(
+                    color = Color(0xFFF4FAFF),
+                    topLeft = Offset(stripX - stripW * 0.5f, base.y - 16f),
+                    size = Size(stripW, 34f),
+                    cornerRadius = CornerRadius(4f, 4f),
+                )
+            }
+
+            val collar = p(-34f, -46f, 0f)
+            drawOval(
+                color = Color(0xFFF4FAFF),
+                topLeft = Offset(collar.x - 20f, collar.y - 7f),
+                size = Size(40f, 14f),
+            )
+
+            val head = p(-32f, -62f, 0f)
+            drawCircle(color = Color(0xFFFAD3BA), radius = 13f, center = Offset(head.x, head.y))
+
+            for (a in listOf(-0.55f, 0f, 0.55f)) {
+                val bx = head.x + 9.5f * cos(a - yaw)
+                val bz = sin(a - yaw)
+                if (bz > -0.35f) {
+                    drawOval(
+                        color = Color.White,
+                        topLeft = Offset(bx - 7.5f, head.y),
+                        size = Size(15f, 22f),
+                    )
+                }
+            }
+
+            for (ea in listOf(-0.42f, 0.42f)) {
+                val ez = sin(ea - yaw)
+                if (ez > 0.12f) {
+                    val ex = head.x + 11.2f * cos(ea - yaw)
+                    val erx = 1.9f * ez
+                    drawOval(
+                        color = Color(0xFF1E252B),
+                        topLeft = Offset(ex - erx, head.y - 4f),
+                        size = Size(erx * 2f, 4f),
+                    )
+                }
+            }
+
+            val noseZ = sin(-yaw)
+            if (noseZ > -0.15f) {
+                val nx = head.x + 12.2f * cos(-yaw)
+                drawCircle(color = Color(0xFFE87E72), radius = 2.6f, center = Offset(nx, head.y + 1f))
+            }
+
             drawArc(
                 color = Color(0xFFB83A2D),
                 startAngle = 180f,
                 sweepAngle = 180f,
                 useCenter = true,
-                topLeft = Offset(-12f, -47f),
-                size = Size(28f, 28f),
+                topLeft = Offset(head.x - 13.5f, head.y - 17.5f),
+                size = Size(27f, 27f),
             )
-            drawRoundRect(
+            drawOval(
                 color = Color.White,
-                topLeft = Offset(-13f, -36f),
-                size = Size(30f, 7f),
-                cornerRadius = CornerRadius(3.5f, 3.5f),
+                topLeft = Offset(head.x - 14f, head.y - 8.2f),
+                size = Size(28f, 8.4f),
             )
+            val pom = p(-42f, -74f, 0f)
+            drawCircle(color = Color.White, radius = 4f, center = Offset(pom.x, pom.y))
         }
 
-        // Золотые вожжи
-        val reinsPath = Path().apply {
-            moveTo(-14f, -36f)
-            quadraticTo(45f, -24f, 96f, -34f)
-        }
-        drawPath(path = reinsPath, color = Color(0xD9F0BD81), style = Stroke(width = 2.5f))
-
-        // Северный олень
-        withTransform({
-            translate(left = 115f, top = -10f)
-        }) {
-            val legColor = Color(0xFF6D4832)
-            drawLine(legColor, Offset(-18f, 6f), Offset(-24f, 30f), strokeWidth = 6f, cap = StrokeCap.Round)
-            drawLine(legColor, Offset(-6f, 6f), Offset(-4f, 30f), strokeWidth = 6f, cap = StrokeCap.Round)
-            drawLine(legColor, Offset(14f, 6f), Offset(12f, 30f), strokeWidth = 6f, cap = StrokeCap.Round)
-            drawLine(legColor, Offset(22f, 6f), Offset(34f, 26f), strokeWidth = 6f, cap = StrokeCap.Round)
-
-            val deerColor = Color(0xFF8B5A3C)
-            drawOval(color = deerColor, topLeft = Offset(-30f, -18f), size = Size(64f, 32f))
-
-            val neckPath = Path().apply {
-                moveTo(18f, -10f)
-                lineTo(32f, -32f)
-                lineTo(44f, -26f)
-                lineTo(30f, 0f)
-                close()
+        fun drawReins(zSide: Float) {
+            val start = p(-18f, -32f, zSide)
+            val mid = p(42f, -22f, zSide * 0.85f)
+            val end = p(134f, -22f, zSide * 0.65f)
+            val path = Path().apply {
+                moveTo(start.x, start.y)
+                quadraticTo(mid.x, mid.y, end.x, end.y)
             }
-            drawPath(path = neckPath, color = deerColor)
+            drawPath(path = path, color = Color(0xD9F0BD81), style = Stroke(width = 2.2f))
+        }
 
-            withTransform({
-                rotate(degrees = 14.3f, pivot = Offset(42f, -32f))
-            }) {
-                drawOval(color = deerColor, topLeft = Offset(28f, -41f), size = Size(28f, 18f))
+        fun drawDeerLeg(lxTop: Float, lxBot: Float, zSide: Float) {
+            val a = p(lxTop, -6f, zSide)
+            val b = p(lxBot, 20f, zSide)
+            drawLine(Color(0xFF6D4832), Offset(a.x, a.y), Offset(b.x, b.y), strokeWidth = 5.6f, cap = StrokeCap.Round)
+        }
+
+        fun drawDeerBodyAndHead() {
+            val rear = p(94f, -12f, 0f)
+            val chest = p(134f, -13f, 0f)
+            val tail = p(84f, -18f, 0f)
+            val neck = p(148f, -36f, 0f)
+            val snout = p(169f, -36f, 0f)
+
+            drawCircle(color = Color(0xFFA87452), radius = 6f, center = Offset(tail.x, tail.y))
+            drawLine(Color(0xFF8B5A3C), Offset(rear.x, rear.y), Offset(chest.x, chest.y), strokeWidth = 30f, cap = StrokeCap.Round)
+            drawCircle(color = Color(0xFFA36D4B), radius = 12f, center = Offset(chest.x, chest.y - 2f))
+            drawLine(Color(0xFF8B5A3C), Offset(chest.x, chest.y - 4f), Offset(neck.x, neck.y), strokeWidth = 17f, cap = StrokeCap.Round)
+            drawLine(Color(0xFF8B5A3C), Offset(neck.x, neck.y), Offset(snout.x, snout.y), strokeWidth = 15f, cap = StrokeCap.Round)
+
+            val antlerSides = listOf(-1f, 1f)
+                .map { s -> s to p(148f, -44f, s * 8f).z }
+                .sortedBy { it.second }
+
+            for ((s, _) in antlerSides) {
+                val ear = p(144f, -44f, s * 9f)
+                withTransform({
+                    rotate(degrees = -23f * s, pivot = Offset(ear.x, ear.y))
+                }) {
+                    drawOval(
+                        color = Color(0xFF73482F),
+                        topLeft = Offset(ear.x - 4.5f, ear.y - 2.5f),
+                        size = Size(9f, 5f),
+                    )
+                }
+
+                val aBase = p(147f, -45f, s * 6f)
+                val aTip = p(138f, -69f, s * 11f)
+                val aMid = p(143f, -57f, s * 8f)
+                val aFork = p(153f, -64f, s * 12f)
+                drawLine(Color(0xFFD2A269), Offset(aBase.x, aBase.y), Offset(aTip.x, aTip.y), strokeWidth = 2.8f, cap = StrokeCap.Round)
+                drawLine(Color(0xFFD2A269), Offset(aMid.x, aMid.y), Offset(aFork.x, aFork.y), strokeWidth = 2.8f, cap = StrokeCap.Round)
+
+                val eye = p(155f, -39f, s * 7.2f)
+                if (eye.z >= neck.z - 2f) {
+                    drawCircle(color = Color(0xFF1E252B), radius = 1.9f, center = Offset(eye.x, eye.y))
+                }
             }
 
             if (warmLight > 0.1f) {
@@ -792,19 +1011,40 @@ internal fun DrawScope.drawSleighAndReindeer3D(
                             0.0f to Color(0xFFFF6E5A).copy(alpha = 0.75f * warmLight),
                             1.0f to Color.Transparent,
                         ),
-                        center = Offset(56f, -30f),
+                        center = Offset(snout.x, snout.y),
                         radius = 14f,
                     ),
                     radius = 14f,
-                    center = Offset(56f, -30f),
+                    center = Offset(snout.x, snout.y),
                 )
             }
-            drawCircle(color = Color(0xFFD93B2B), radius = 4.2f, center = Offset(56f, -30f))
-
-            val antlerColor = Color(0xFFD2A269)
-            drawLine(antlerColor, Offset(34f, -40f), Offset(26f, -62f), strokeWidth = 3f, cap = StrokeCap.Round)
-            drawLine(antlerColor, Offset(30f, -52f), Offset(38f, -58f), strokeWidth = 3f, cap = StrokeCap.Round)
-            drawLine(antlerColor, Offset(38f, -40f), Offset(44f, -60f), strokeWidth = 3f, cap = StrokeCap.Round)
+            drawCircle(color = Color(0xFFD93B2B), radius = 4.4f, center = Offset(snout.x, snout.y))
         }
+
+        val parts = listOf(
+            p(-42f, 16f, -26f).z to { drawRunner(-26f) },
+            p(-42f, 16f, 26f).z to { drawRunner(26f) },
+            p(-42f, -10f, -26f).z to { drawSleighSide(-26f, sinY < 0f) },
+            p(-42f, -10f, 26f).z to { drawSleighSide(26f, sinY > 0f) },
+            p(25f, -10f, 0f).z to { drawSleighFrontOrBack(25f, -26f, 8f, 26f, Color(0xFF96221B)) },
+            p(-127f, -15f, 0f).z to { drawSleighFrontOrBack(-127f, -32f, 4f, 26f, Color(0xFF881D17)) },
+            (p(-45f, 0f, 0f).z - 2f) to {
+                drawPolygon(
+                    listOf(p(-104f, 4f, -24f), p(20f, 4f, -24f), p(20f, 4f, 24f), p(-104f, 4f, 24f)),
+                    Color(0xFF54120E),
+                )
+            },
+            p(-94f, -30f, 0f).z to { drawGiftSack() },
+            p(-34f, -40f, 0f).z to { drawFatherFrost3D() },
+            p(58f, -24f, -13f).z to { drawReins(-15f) },
+            p(58f, -24f, 13f).z to { drawReins(15f) },
+            p(95f, 8f, -11f).z to { drawDeerLeg(95f, 90f, -11f) },
+            p(95f, 8f, 11f).z to { drawDeerLeg(95f, 92f, 11f) },
+            p(133f, 8f, -11f).z to { drawDeerLeg(133f, 132f, -11f) },
+            p(133f, 8f, 11f).z to { drawDeerLeg(133f, 144f, 11f) },
+            p(120f, -22f, 0f).z to { drawDeerBodyAndHead() },
+        )
+
+        parts.sortedBy { it.first }.forEach { it.second() }
     }
 }
