@@ -25,6 +25,12 @@ import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 
+enum class MusicTrackId {
+    JINGLE_BELLS,
+    SILENT_NIGHT,
+    SUGAR_PLUM,
+}
+
 private data class MusicNote(
     val melodyHz: Double,
     val bassHz: Double,
@@ -33,16 +39,28 @@ private data class MusicNote(
 
 /**
  * Встроенная полифоническая музыкальная шкатулка без внешних MP3-файлов.
- * Синтезирует мягкое звучание челесты/шкатулки через [AudioTrack] с мелодией "Jingle Bells".
+ * Поддерживает переключение мелодии для каждого снежного шара.
  */
 @Stable
 class MusicBoxPlayer {
     var isPlaying by mutableStateOf(false)
         private set
 
+    var currentTrack by mutableStateOf(MusicTrackId.JINGLE_BELLS)
+        private set
+
     private var userEnabled = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var playJob: Job? = null
+
+    fun setTrack(trackId: MusicTrackId) {
+        if (currentTrack == trackId) return
+        currentTrack = trackId
+        if (userEnabled) {
+            stopPlayback()
+            startPlayback()
+        }
+    }
 
     fun toggle() {
         userEnabled = !userEnabled
@@ -71,6 +89,7 @@ class MusicBoxPlayer {
 
     private fun startPlayback() {
         if (playJob != null) return
+        val trackToPlay = currentTrack
         isPlaying = true
         playJob = scope.launch {
             val sampleRate = 44100
@@ -107,7 +126,7 @@ class MusicBoxPlayer {
 
             try {
                 track.play()
-                val sequence = buildHolidayMedley()
+                val sequence = buildSequence(trackToPlay)
                 var index = 0
                 while (isActive) {
                     val note = sequence[index]
@@ -122,7 +141,7 @@ class MusicBoxPlayer {
                     index = (index + 1) % sequence.size
                 }
             } catch (_: Throwable) {
-                // Игнорируем прерывание при остановке трека
+                // Игнорируем прерывание при остановке или смене трека
             } finally {
                 try {
                     track.pause()
@@ -148,7 +167,6 @@ class MusicBoxPlayer {
 
         for (i in 0 until totalSamples) {
             val t = i.toDouble() / sampleRate
-            // Плавная атака 8 мс + хрустальное затухание шкатулки
             val attack = min(1.0, t / 0.008)
 
             var sample = 0.0
@@ -170,7 +188,6 @@ class MusicBoxPlayer {
                         )
             }
 
-            // Мягкое затухание в самом конце ноты для исключения щелчков
             val tailSamples = totalSamples - i
             val tailFade = if (tailSamples < 220) tailSamples / 220.0 else 1.0
             val clamped = (sample * tailFade * 0.42).coerceIn(-0.98, 0.98)
@@ -179,8 +196,13 @@ class MusicBoxPlayer {
         return out
     }
 
-    private fun buildHolidayMedley(): List<MusicNote> {
-        // Тональность C major (шкатулка: высокая октава + тёплый бас)
+    private fun buildSequence(trackId: MusicTrackId): List<MusicNote> = when (trackId) {
+        MusicTrackId.JINGLE_BELLS -> buildJingleBells()
+        MusicTrackId.SILENT_NIGHT -> buildSilentNight()
+        MusicTrackId.SUGAR_PLUM -> buildSugarPlumFairy()
+    }
+
+    private fun buildJingleBells(): List<MusicNote> {
         val c4 = 261.63
         val f3 = 174.61
         val g3 = 196.00
@@ -189,13 +211,11 @@ class MusicBoxPlayer {
         val c5 = 523.25
         val g5 = 783.99
         val f5 = 698.46
-        val a5 = 880.00
-        val q = 0.34 // четверть
-        val h = 0.68 // половинная
-        val w = 1.02 // с точкой
+        val q = 0.34
+        val h = 0.68
+        val w = 1.02
 
         return listOf(
-            // "Jingle bells, jingle bells, jingle all the way"
             MusicNote(e5, c4, q),
             MusicNote(e5, 0.0, q),
             MusicNote(e5, c4, h),
@@ -209,7 +229,6 @@ class MusicBoxPlayer {
             MusicNote(e5, c4, w),
             MusicNote(0.0, 0.0, q * 0.4),
 
-            // "Oh what fun it is to ride..."
             MusicNote(f5, f3, q),
             MusicNote(f5, 0.0, q),
             MusicNote(f5, f3, q * 1.35),
@@ -226,7 +245,6 @@ class MusicBoxPlayer {
             MusicNote(d5, g3, h),
             MusicNote(g5, g3, h),
 
-            // Повтор припева с финалом
             MusicNote(e5, c4, q),
             MusicNote(e5, 0.0, q),
             MusicNote(e5, c4, h),
@@ -255,33 +273,156 @@ class MusicBoxPlayer {
             MusicNote(d5, 0.0, q),
             MusicNote(c5, c4, w),
             MusicNote(0.0, 0.0, q * 0.6),
+        )
+    }
 
-            // Короткая нежная кода ("We wish you a Merry Christmas")
-            MusicNote(c5, c4, q),
-            MusicNote(f5, f3, q),
-            MusicNote(f5, 0.0, q * 0.5),
-            MusicNote(g5, 0.0, q * 0.5),
-            MusicNote(f5, f3, q * 0.5),
-            MusicNote(e5, 0.0, q * 0.5),
-            MusicNote(d5, g3, q),
-            MusicNote(d5, 0.0, q),
-            MusicNote(d5, g3, q),
+    private fun buildSilentNight(): List<MusicNote> {
+        val c4 = 261.63
+        val f3 = 174.61
+        val g3 = 196.00
+        val d5 = 587.33
+        val e5 = 659.25
+        val f5 = 698.46
+        val g5 = 783.99
+        val a5 = 880.00
+        val b5 = 987.77
+        val c6 = 1046.50
+        val d6 = 1174.66
+        val e6 = 1318.51
+        val f6 = 1396.91
+        val c5 = 523.25
+        val q = 0.44
+
+        return listOf(
+            MusicNote(g5, c4, q * 1.5),
+            MusicNote(a5, 0.0, q * 0.5),
             MusicNote(g5, g3, q),
-            MusicNote(g5, 0.0, q * 0.5),
+            MusicNote(e5, c4, q * 3.0),
+
+            MusicNote(g5, c4, q * 1.5),
             MusicNote(a5, 0.0, q * 0.5),
-            MusicNote(g5, g3, q * 0.5),
-            MusicNote(f5, 0.0, q * 0.5),
-            MusicNote(e5, c4, q),
-            MusicNote(c5, c4, q),
-            MusicNote(c5, 0.0, q),
+            MusicNote(g5, g3, q),
+            MusicNote(e5, c4, q * 3.0),
+
+            MusicNote(d6, g3, q * 2.0),
+            MusicNote(d6, 0.0, q),
+            MusicNote(b5, g3, q * 3.0),
+
+            MusicNote(c6, c4, q * 2.0),
+            MusicNote(c6, 0.0, q),
+            MusicNote(g5, c4, q * 3.0),
+
+            MusicNote(a5, f3, q * 2.0),
+            MusicNote(a5, 0.0, q),
+            MusicNote(c6, f3, q * 1.5),
+            MusicNote(b5, 0.0, q * 0.5),
             MusicNote(a5, f3, q),
+            MusicNote(g5, c4, q * 1.5),
             MusicNote(a5, 0.0, q * 0.5),
-            MusicNote(g5, g3, q * 0.5),
-            MusicNote(f5, 0.0, q),
+            MusicNote(g5, g3, q),
+            MusicNote(e5, c4, q * 3.0),
+
+            MusicNote(a5, f3, q * 2.0),
+            MusicNote(a5, 0.0, q),
+            MusicNote(c6, f3, q * 1.5),
+            MusicNote(b5, 0.0, q * 0.5),
+            MusicNote(a5, f3, q),
+            MusicNote(g5, c4, q * 1.5),
+            MusicNote(a5, 0.0, q * 0.5),
+            MusicNote(g5, g3, q),
+            MusicNote(e5, c4, q * 3.0),
+
+            MusicNote(d6, g3, q * 2.0),
+            MusicNote(d6, 0.0, q),
+            MusicNote(f6, g3, q * 1.5),
+            MusicNote(d6, 0.0, q * 0.5),
+            MusicNote(b5, g3, q),
+            MusicNote(c6, c4, q * 3.0),
+            MusicNote(e6, c4, q * 3.0),
+
+            MusicNote(c6, c4, q),
+            MusicNote(g5, g3, q),
             MusicNote(e5, c4, q),
+            MusicNote(g5, g3, q * 1.5),
+            MusicNote(f5, 0.0, q * 0.5),
             MusicNote(d5, g3, q),
-            MusicNote(c5, c4, w),
+            MusicNote(c5, c4, q * 3.5),
             MusicNote(0.0, 0.0, q * 0.8),
+        )
+    }
+
+    private fun buildSugarPlumFairy(): List<MusicNote> {
+        val g3 = 196.00
+        val a3 = 220.00
+        val b3 = 246.94
+        val c4 = 261.63
+        val d4 = 293.66
+        val e4 = 329.63
+
+        val b4 = 493.88
+        val c5 = 523.25
+        val cs5 = 554.37
+        val d5 = 587.33
+        val ds5 = 622.25
+        val e5 = 659.25
+        val fs5 = 739.99
+        val g5 = 783.99
+        val a5 = 880.00
+        val b5 = 987.77
+        val e = 0.24
+
+        return listOf(
+            MusicNote(g5, e4, e),
+            MusicNote(e5, 0.0, e),
+            MusicNote(g5, b3, e * 2.0),
+            MusicNote(fs5, e4, e * 2.0),
+            MusicNote(ds5, b3, e * 2.0),
+
+            MusicNote(e5, e4, e * 2.0),
+            MusicNote(d5, 0.0, e),
+            MusicNote(d5, 0.0, e),
+            MusicNote(d5, g3, e * 2.0),
+
+            MusicNote(cs5, 0.0, e),
+            MusicNote(cs5, 0.0, e),
+            MusicNote(cs5, a3, e * 2.0),
+
+            MusicNote(c5, 0.0, e),
+            MusicNote(c5, 0.0, e),
+            MusicNote(c5, c4, e * 2.0),
+
+            MusicNote(b4, b3, e),
+            MusicNote(e5, 0.0, e),
+            MusicNote(c5, c4, e),
+            MusicNote(e5, 0.0, e),
+            MusicNote(b4, b3, e * 3.0),
+            MusicNote(0.0, 0.0, e),
+
+            MusicNote(g5, e4, e),
+            MusicNote(e5, 0.0, e),
+            MusicNote(g5, b3, e * 2.0),
+            MusicNote(fs5, d4, e * 2.0),
+            MusicNote(b5, b3, e * 2.0),
+
+            MusicNote(g5, e4, e * 2.0),
+            MusicNote(e5, 0.0, e),
+            MusicNote(fs5, 0.0, e),
+            MusicNote(g5, c4, e * 2.0),
+
+            MusicNote(fs5, 0.0, e),
+            MusicNote(g5, 0.0, e),
+            MusicNote(a5, a3, e * 2.0),
+
+            MusicNote(g5, b3, e),
+            MusicNote(fs5, 0.0, e),
+            MusicNote(e5, e4, e * 2.0),
+
+            MusicNote(ds5, b3, e),
+            MusicNote(e5, 0.0, e),
+            MusicNote(fs5, 0.0, e),
+            MusicNote(ds5, b3, e),
+            MusicNote(e5, e4, e * 3.5),
+            MusicNote(0.0, 0.0, e),
         )
     }
 }
