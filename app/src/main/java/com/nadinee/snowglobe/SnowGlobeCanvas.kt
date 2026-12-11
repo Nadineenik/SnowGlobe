@@ -52,6 +52,7 @@ private enum class ScenePropType {
     CHALET_HERO,
     CHALET_UPPER_LEFT,
     CHALET_UPPER_RIGHT,
+    VILLAGE_HILL,
     STREET_LANTERN,
     SLEIGH,
 }
@@ -60,8 +61,12 @@ private data class ProjectedProp(
     val type: ScenePropType,
     val screenX: Float,
     val screenY: Float,
+    val valleyY: Float,
     val rz: Float,
+    val sortRz: Float,
     val scale: Float,
+    val persp: Float,
+    val elevation: Float,
 )
 
 private data class StickArm(
@@ -179,6 +184,7 @@ fun SnowGlobeCanvas(
 
                 if (sceneId == GlobeSceneId.WINTER_VILLAGE) {
                     drawVillageBackdrop(cx = CX, cy = CY, domeRadius = DOME_RADIUS, sinYaw = sinYaw, warmLight = light)
+                    drawVillagePath3D(cx = CX, cy = CY, cosYaw = cosYaw, sinYaw = sinYaw)
                 } else {
                     drawSnowGround(sinYaw = sinYaw, warmLight = light)
                 }
@@ -199,20 +205,21 @@ fun SnowGlobeCanvas(
                         projectProp(ScenePropType.STREET_LANTERN, lx = 128f, lz = 36f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
                     )
                     GlobeSceneId.WINTER_VILLAGE -> listOf(
-                        projectProp(ScenePropType.TREE, lx = -182f, lz = -88f, baseScale = 0.62f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = 184f, lz = -84f, baseScale = 0.65f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.CHALET_UPPER_LEFT, lx = -114f, lz = -66f, baseScale = 0.56f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.CHALET_UPPER_RIGHT, lx = 112f, lz = -62f, baseScale = 0.54f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = -190f, lz = 12f, baseScale = 0.88f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = -68f, lz = -16f, baseScale = 0.62f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = 74f, lz = -14f, baseScale = 0.64f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = 190f, lz = 14f, baseScale = 0.86f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.CHALET_HERO, lx = 0f, lz = 22f, baseScale = 0.84f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.STREET_LANTERN, lx = -46f, lz = 78f, baseScale = 0.72f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.VILLAGE_HILL, lx = -124f, lz = -70f, baseScale = 0.96f, cosYaw = cosYaw, sinYaw = sinYaw, elevation = 36f, sortBias = -6f),
+                        projectProp(ScenePropType.CHALET_UPPER_LEFT, lx = -124f, lz = -70f, baseScale = 0.52f, cosYaw = cosYaw, sinYaw = sinYaw, elevation = 36f),
+                        projectProp(ScenePropType.TREE, lx = -190f, lz = -88f, baseScale = 0.52f, cosYaw = cosYaw, sinYaw = sinYaw, elevation = 16f),
+                        projectProp(ScenePropType.VILLAGE_HILL, lx = 124f, lz = -64f, baseScale = 0.92f, cosYaw = cosYaw, sinYaw = sinYaw, elevation = 32f, sortBias = -6f),
+                        projectProp(ScenePropType.CHALET_UPPER_RIGHT, lx = 124f, lz = -64f, baseScale = 0.50f, cosYaw = cosYaw, sinYaw = sinYaw, elevation = 32f),
+                        projectProp(ScenePropType.TREE, lx = 190f, lz = -82f, baseScale = 0.54f, cosYaw = cosYaw, sinYaw = sinYaw, elevation = 14f),
+                        projectProp(ScenePropType.TREE, lx = -14f, lz = -102f, baseScale = 0.58f, cosYaw = cosYaw, sinYaw = sinYaw, elevation = 4f),
+                        projectProp(ScenePropType.TREE, lx = -156f, lz = 46f, baseScale = 0.78f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = 158f, lz = 48f, baseScale = 0.76f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.CHALET_HERO, lx = 0f, lz = 34f, baseScale = 0.80f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.STREET_LANTERN, lx = -44f, lz = 106f, baseScale = 0.72f, cosYaw = cosYaw, sinYaw = sinYaw),
                     )
                     GlobeSceneId.SANTA_SLEIGH -> listOf(
-                        projectProp(ScenePropType.TREE, lx = -176f, lz = -28f, baseScale = 0.85f, cosYaw = cosYaw, sinYaw = sinYaw),
-                        projectProp(ScenePropType.TREE, lx = 180f, lz = -22f, baseScale = 0.78f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = -184f, lz = -46f, baseScale = 0.84f, cosYaw = cosYaw, sinYaw = sinYaw),
+                        projectProp(ScenePropType.TREE, lx = 188f, lz = -42f, baseScale = 0.78f, cosYaw = cosYaw, sinYaw = sinYaw),
                         projectProp(ScenePropType.SLEIGH, lx = -10f, lz = 18f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
                     )
                     GlobeSceneId.SNOWMAN -> listOf(
@@ -221,14 +228,29 @@ fun SnowGlobeCanvas(
                         projectProp(ScenePropType.BACK_TREE_WITH_LANTERN, lx = 0f, lz = -125f, baseScale = 0.72f, cosYaw = cosYaw, sinYaw = sinYaw),
                         projectProp(ScenePropType.SNOWMAN, lx = -4f, lz = 16f, baseScale = 1.0f, cosYaw = cosYaw, sinYaw = sinYaw),
                     )
-                }.sortedBy { it.rz }
+                }.sortedBy { it.sortRz }
 
                 val elapsedSec = snowfallState.elapsedSeconds
                 for (prop in props) {
                     when (prop.type) {
+                        ScenePropType.VILLAGE_HILL -> {
+                            val summitY = prop.valleyY - prop.elevation * prop.persp
+                            drawVillageSnowHill3D(
+                                hx = prop.screenX,
+                                valleyY = prop.valleyY,
+                                summitY = summitY,
+                                hillScale = prop.scale,
+                                sinYaw = sinYaw,
+                                warmLight = light,
+                            )
+                        }
                         ScenePropType.TREE -> drawChristmasTree(
                             tx = prop.screenX,
-                            ty = prop.screenY + 12f * prop.scale,
+                            ty = if (sceneId == GlobeSceneId.WINTER_VILLAGE) {
+                                prop.valleyY - prop.elevation * prop.persp - 28f * prop.scale
+                            } else {
+                                prop.screenY + 12f * prop.scale
+                            },
                             treeScale = prop.scale,
                             yaw = yaw,
                         )
@@ -276,7 +298,11 @@ fun SnowGlobeCanvas(
                         )
                         ScenePropType.CHALET_HERO -> drawDecoratedChalet3D(
                             hx = prop.screenX,
-                            hy = prop.screenY + 8f * prop.scale,
+                            hy = if (sceneId == GlobeSceneId.WINTER_VILLAGE) {
+                                prop.valleyY - 22f * prop.scale
+                            } else {
+                                prop.screenY + 8f * prop.scale
+                            },
                             chaletScale = prop.scale,
                             yaw = yaw,
                             elapsedSec = elapsedSec,
@@ -287,7 +313,7 @@ fun SnowGlobeCanvas(
                         )
                         ScenePropType.CHALET_UPPER_LEFT -> drawDecoratedChalet3D(
                             hx = prop.screenX,
-                            hy = prop.screenY - 22f,
+                            hy = prop.valleyY - prop.elevation * prop.persp - 22f * prop.scale,
                             chaletScale = prop.scale,
                             yaw = yaw,
                             elapsedSec = elapsedSec,
@@ -298,7 +324,7 @@ fun SnowGlobeCanvas(
                         )
                         ScenePropType.CHALET_UPPER_RIGHT -> drawDecoratedChalet3D(
                             hx = prop.screenX,
-                            hy = prop.screenY - 22f,
+                            hy = prop.valleyY - prop.elevation * prop.persp - 22f * prop.scale,
                             chaletScale = prop.scale,
                             yaw = yaw,
                             elapsedSec = elapsedSec,
@@ -309,7 +335,11 @@ fun SnowGlobeCanvas(
                         )
                         ScenePropType.STREET_LANTERN -> drawStreetLantern3D(
                             lx = prop.screenX,
-                            ly = prop.screenY + 26f * prop.scale,
+                            ly = if (sceneId == GlobeSceneId.WINTER_VILLAGE) {
+                                prop.valleyY - 6f * prop.scale
+                            } else {
+                                prop.screenY + 26f * prop.scale
+                            },
                             lanternScale = prop.scale,
                             warmLight = light,
                         )
@@ -364,16 +394,24 @@ private fun projectProp(
     baseScale: Float,
     cosYaw: Float,
     sinYaw: Float,
+    elevation: Float = 0f,
+    sortBias: Float = 0f,
 ): ProjectedProp {
     val rx = lx * cosYaw + lz * sinYaw
     val rz = -lx * sinYaw + lz * cosYaw
     val persp = (1f + rz / 680f).coerceIn(0.78f, 1.20f)
+    val groundY = CY + 88f + (rz / 135f) * 14f
+    val valleyY = groundY + 26f * persp
     return ProjectedProp(
         type = type,
         screenX = CX + rx,
-        screenY = CY + 88f + (rz / 135f) * 14f,
+        screenY = groundY - elevation * persp,
+        valleyY = valleyY,
         rz = rz,
+        sortRz = rz + sortBias,
         scale = baseScale * persp,
+        persp = persp,
+        elevation = elevation,
     )
 }
 

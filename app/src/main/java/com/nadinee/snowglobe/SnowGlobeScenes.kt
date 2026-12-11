@@ -76,13 +76,13 @@ internal fun DrawScope.drawVillageBackdrop(
 
     val mtnTopColor = if (warmLight > 0.2f) Color(0xFF22364C) else Color(0xFF2C4763)
     val mtnPath = Path().apply {
-        moveTo(cx - domeRadius - 10f, cy + 45f)
-        lineTo(cx - 210f + parallax * 0.45f, cy - 42f)
-        lineTo(cx - 125f + parallax * 0.45f, cy + 8f)
-        lineTo(cx - 30f + parallax * 0.45f, cy - 78f)
-        lineTo(cx + 68f + parallax * 0.45f, cy - 12f)
-        lineTo(cx + 155f + parallax * 0.45f, cy - 58f)
-        lineTo(cx + domeRadius + 10f, cy + 35f)
+        moveTo(cx - domeRadius - 10f, cy + 56f)
+        lineTo(cx - 210f + parallax * 0.45f, cy - 36f)
+        lineTo(cx - 125f + parallax * 0.45f, cy + 12f)
+        lineTo(cx - 30f + parallax * 0.45f, cy - 72f)
+        lineTo(cx + 68f + parallax * 0.45f, cy - 8f)
+        lineTo(cx + 155f + parallax * 0.45f, cy - 54f)
+        lineTo(cx + domeRadius + 10f, cy + 44f)
         lineTo(cx + domeRadius + 10f, cy + domeRadius)
         lineTo(cx - domeRadius - 10f, cy + domeRadius)
         close()
@@ -95,65 +95,48 @@ internal fun DrawScope.drawVillageBackdrop(
                 1.0f to Color(0xFF182A3D),
             ),
             startY = cy - 110f,
-            endY = cy + 40f,
+            endY = cy + 70f,
         ),
     )
 
     val ridge1 = Path().apply {
-        moveTo(cx - 30f + parallax * 0.45f, cy - 78f)
-        lineTo(cx - 56f + parallax * 0.45f, cy - 35f)
-        lineTo(cx - 24f + parallax * 0.45f, cy - 45f)
-        lineTo(cx + 8f + parallax * 0.45f, cy - 32f)
+        moveTo(cx - 30f + parallax * 0.45f, cy - 72f)
+        lineTo(cx - 56f + parallax * 0.45f, cy - 29f)
+        lineTo(cx - 24f + parallax * 0.45f, cy - 39f)
+        lineTo(cx + 8f + parallax * 0.45f, cy - 26f)
         close()
     }
     val ridge2 = Path().apply {
-        moveTo(cx + 155f + parallax * 0.45f, cy - 58f)
-        lineTo(cx + 128f + parallax * 0.45f, cy - 22f)
-        lineTo(cx + 156f + parallax * 0.45f, cy - 30f)
-        lineTo(cx + 184f + parallax * 0.45f, cy - 18f)
+        moveTo(cx + 155f + parallax * 0.45f, cy - 54f)
+        lineTo(cx + 128f + parallax * 0.45f, cy - 18f)
+        lineTo(cx + 156f + parallax * 0.45f, cy - 26f)
+        lineTo(cx + 184f + parallax * 0.45f, cy - 14f)
         close()
     }
     drawPath(path = ridge1, color = Color(0x42C9E6FF))
     drawPath(path = ridge2, color = Color(0x42C9E6FF))
 
-    val hill1 = Path().apply {
-        moveTo(cx - domeRadius - 10f, cy + 48f)
-        quadraticTo(cx - 140f + parallax * 0.6f, cy + 4f, cx - 10f + parallax * 0.4f, cy + 42f)
-        quadraticTo(cx + 130f + parallax * 0.6f, cy + 80f, cx + domeRadius + 10f, cy + 28f)
+    val farRim = Path().apply {
+        moveTo(cx - domeRadius - 10f, cy + 94f)
+        quadraticTo(cx - 120f + parallax * 0.55f, cy + 72f, parallax * 0.35f + cx, cy + 84f)
+        quadraticTo(cx + 125f + parallax * 0.55f, cy + 96f, cx + domeRadius + 10f, cy + 82f)
         lineTo(cx + domeRadius + 10f, cy + domeRadius + 10f)
         lineTo(cx - domeRadius - 10f, cy + domeRadius + 10f)
         close()
     }
     drawPath(
-        path = hill1,
+        path = farRim,
         brush = Brush.verticalGradient(
-            colorStops = arrayOf(0.0f to Color(0xFFD4E8F8), 1.0f to Color(0xFF9ABCE0)),
-            startY = cy + 5f,
-            endY = cy + 120f,
-        ),
-    )
-
-    val hill2 = Path().apply {
-        moveTo(cx - domeRadius - 10f, cy + 92f)
-        quadraticTo(cx - 95f + parallax * 0.8f, cy + 52f, cx + 18f + parallax * 0.5f, cy + 82f)
-        quadraticTo(cx + 145f + parallax * 0.8f, cy + 112f, cx + domeRadius + 10f, cy + 76f)
-        lineTo(cx + domeRadius + 10f, cy + domeRadius + 10f)
-        lineTo(cx - domeRadius - 10f, cy + domeRadius + 10f)
-        close()
-    }
-    drawPath(
-        path = hill2,
-        brush = Brush.verticalGradient(
-            colorStops = arrayOf(0.0f to Color(0xFFE6F3FD), 1.0f to Color(0xFFB4D1EB)),
-            startY = cy + 50f,
-            endY = cy + 160f,
+            colorStops = arrayOf(0.0f to Color(0xFFC2DAF0), 1.0f to Color(0xFF9ABCE0)),
+            startY = cy + 64f,
+            endY = cy + 145f,
         ),
     )
 
     val frontSlope = Path().apply {
-        moveTo(cx - domeRadius - 10f, cy + 148f)
-        quadraticTo(cx - 95f - parallax * 0.7f, cy + 114f, cx + 10f - parallax * 0.5f, cy + 132f)
-        quadraticTo(cx + 130f - parallax * 0.7f, cy + 148f, cx + domeRadius + 10f, cy + 124f)
+        moveTo(cx - domeRadius - 10f, cy + 114f)
+        quadraticTo(cx - 95f - parallax * 0.45f, cy + 94f, cx - parallax * 0.3f, cy + 102f)
+        quadraticTo(cx + 105f - parallax * 0.45f, cy + 110f, cx + domeRadius + 10f, cy + 100f)
         lineTo(cx + domeRadius + 10f, cy + domeRadius + 10f)
         lineTo(cx - domeRadius - 10f, cy + domeRadius + 10f)
         close()
@@ -162,23 +145,14 @@ internal fun DrawScope.drawVillageBackdrop(
         path = frontSlope,
         brush = Brush.verticalGradient(
             colorStops = arrayOf(
-                0.0f to Color(0xFFF5FBFF),
-                0.55f to Color(0xFFDCEEFB),
+                0.0f to Color(0xFFEBF6FE),
+                0.45f to Color(0xFFDCEEFB),
                 1.0f to Color(0xFFA9CCE8),
             ),
-            startY = cy + 110f,
+            startY = cy + 86f,
             endY = cy + domeRadius,
         ),
     )
-
-    val trailPath = Path().apply {
-        moveTo(cx - 8f - parallax * 0.4f, cy + 122f)
-        quadraticTo(cx - 52f - parallax * 0.5f, cy + 185f, cx - 18f - parallax * 0.6f, cy + 258f)
-        lineTo(cx + 24f - parallax * 0.6f, cy + 258f)
-        quadraticTo(cx - 12f - parallax * 0.5f, cy + 185f, cx + 12f - parallax * 0.4f, cy + 122f)
-        close()
-    }
-    drawPath(path = trailPath, color = Color(0x859BC0E0))
 
     if (warmLight > 0.01f) {
         drawCircle(
@@ -194,6 +168,125 @@ internal fun DrawScope.drawVillageBackdrop(
             radius = domeRadius,
             center = Offset(cx, cy),
         )
+    }
+}
+
+internal fun DrawScope.drawVillagePath3D(
+    cx: Float,
+    cy: Float,
+    cosYaw: Float,
+    sinYaw: Float,
+) {
+    fun groundPt(lx: Float, lz: Float): Offset {
+        val rx = lx * cosYaw + lz * sinYaw
+        val rz = -lx * sinYaw + lz * cosYaw
+        val persp = (1f + rz / 680f).coerceIn(0.78f, 1.2f)
+        return Offset(
+            x = cx + rx,
+            y = cy + 88f + (rz / 135f) * 14f + 26f * persp,
+        )
+    }
+
+    val p0L = groundPt(-14f, 78f)
+    val p0R = groundPt(14f, 78f)
+    val p1L = groundPt(-36f, 134f)
+    val p1R = groundPt(-2f, 134f)
+    val p2L = groundPt(-10f, 198f)
+    val p2R = groundPt(34f, 198f)
+
+    val trailPath = Path().apply {
+        moveTo(p0L.x, p0L.y)
+        quadraticTo(p1L.x, p1L.y, p2L.x, p2L.y)
+        lineTo(p2R.x, p2R.y)
+        quadraticTo(p1R.x, p1R.y, p0R.x, p0R.y)
+        close()
+    }
+    drawPath(path = trailPath, color = Color(0x859BC0E0))
+}
+
+internal fun DrawScope.drawVillageSnowHill3D(
+    hx: Float,
+    valleyY: Float,
+    summitY: Float,
+    hillScale: Float,
+    sinYaw: Float,
+    warmLight: Float,
+) {
+    val rx = 114f * hillScale
+    val skirtY = valleyY + 14f * hillScale
+    val plateauW = 58f * hillScale
+    val h = max(12f, valleyY - summitY)
+
+    val hillPath = Path().apply {
+        moveTo(hx - rx, skirtY)
+        cubicTo(
+            hx - rx * 0.65f,
+            skirtY - h * 0.25f,
+            hx - plateauW * 1.45f,
+            summitY,
+            hx - plateauW,
+            summitY,
+        )
+        lineTo(hx + plateauW, summitY)
+        cubicTo(
+            hx + plateauW * 1.45f,
+            summitY,
+            hx + rx * 0.65f,
+            skirtY - h * 0.25f,
+            hx + rx,
+            skirtY,
+        )
+        quadraticTo(hx, skirtY + 12f * hillScale, hx - rx, skirtY)
+        close()
+    }
+
+    drawPath(
+        path = hillPath,
+        brush = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color(0xFFF7FBFF),
+                0.45f to Color(0xFFE2F0FC),
+                1.0f to Color(0xFFBCD7EE),
+            ),
+            startY = summitY - 4f,
+            endY = skirtY,
+        ),
+    )
+
+    val shadeShift = (sinYaw * 0.45f).coerceIn(-0.5f, 0.5f)
+    val leftShade = if (shadeShift > 0f) Color.White.copy(alpha = 0.22f) else Color(0x3882A8CC)
+    val rightShade = if (shadeShift > 0f) Color(0x3D82A8CC) else Color.White.copy(alpha = 0.20f)
+    drawPath(
+        path = hillPath,
+        brush = Brush.horizontalGradient(
+            colorStops = arrayOf(
+                0.0f to leftShade,
+                0.5f to Color.Transparent,
+                1.0f to rightShade,
+            ),
+            startX = hx - rx,
+            endX = hx + rx,
+        ),
+    )
+
+    if (warmLight > 0.02f) {
+        withTransform({
+            translate(left = hx, top = summitY + h * 0.42f)
+            scale(scaleX = 1f, scaleY = (h * 0.55f) / (rx * 0.78f), pivot = Offset.Zero)
+        }) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xFFFFE0A2).copy(alpha = 0.34f * warmLight),
+                        1.0f to Color.Transparent,
+                    ),
+                    center = Offset.Zero,
+                    radius = rx * 0.85f,
+                ),
+                radius = rx * 0.78f,
+                center = Offset.Zero,
+            )
+        }
     }
 }
 
@@ -589,26 +682,31 @@ internal fun DrawScope.drawDecoratedChalet3D(
             drawWindow3D(42f, -26f, 78f, 8f, true)
             drawWindow3D(-13f, -148f, 13f, -122f, false)
 
-            // 3D Балкон
-            val balOutZ = if (isFront) zSide + 14f else zSide - 12f
-            val balW = hw + 8f
-            drawPolygon(
-                listOf(p(-balW, -46f, zSide), p(balW, -46f, zSide), p(balW, -46f, balOutZ), p(-balW, -46f, balOutZ)),
-                Color(0xFF4E3422),
-            )
-            var bx = -balW + 6f
-            while (bx <= balW - 6f) {
-                val bBot = p(bx, -46f, balOutZ)
-                val bTop = p(bx, -61f, balOutZ)
-                drawLine(Color(0xFF4E3422), Offset(bBot.x, bBot.y), Offset(bTop.x, bTop.y), strokeWidth = 3f)
-                bx += 14f
+            fun drawBalcony(zBalBase: Float, balIsFront: Boolean) {
+                val balOutZ = if (balIsFront) zBalBase + 14f else zBalBase - 12f
+                val balW = hw + 8f
+                drawPolygon(
+                    listOf(p(-balW, -46f, zBalBase), p(balW, -46f, zBalBase), p(balW, -46f, balOutZ), p(-balW, -46f, balOutZ)),
+                    Color(0xFF4E3422),
+                )
+                var bx = -balW + 6f
+                while (bx <= balW - 6f) {
+                    val bBot = p(bx, -46f, balOutZ)
+                    val bTop = p(bx, -61f, balOutZ)
+                    drawLine(Color(0xFF4E3422), Offset(bBot.x, bBot.y), Offset(bTop.x, bTop.y), strokeWidth = 3f)
+                    bx += 14f
+                }
+                val railL = p(-balW, -62f, balOutZ)
+                val railR = p(balW, -62f, balOutZ)
+                drawLine(Color(0xFF4E3422), Offset(railL.x, railL.y), Offset(railR.x, railR.y), strokeWidth = 4f)
+                val snowL = p(-balW, -64.5f, balOutZ)
+                val snowR = p(balW, -64.5f, balOutZ)
+                drawLine(Color(0xFFEEF7FF), Offset(snowL.x, snowL.y), Offset(snowR.x, snowR.y), strokeWidth = 2.6f)
             }
-            val railL = p(-balW, -62f, balOutZ)
-            val railR = p(balW, -62f, balOutZ)
-            drawLine(Color(0xFF4E3422), Offset(railL.x, railL.y), Offset(railR.x, railR.y), strokeWidth = 4f)
-            val snowL = p(-balW, -64.5f, balOutZ)
-            val snowR = p(balW, -64.5f, balOutZ)
-            drawLine(Color(0xFFEEF7FF), Offset(snowL.x, snowL.y), Offset(snowR.x, snowR.y), strokeWidth = 2.6f)
+
+            if (!isFront) {
+                drawBalcony(zSide, false)
+            }
 
             if (isFront) {
                 val doorPts = listOf(p(-18f, -26f, zSide), p(18f, -26f, zSide), p(18f, baseY, zSide), p(-18f, baseY, zSide))
@@ -677,6 +775,28 @@ internal fun DrawScope.drawDecoratedChalet3D(
         if (sinY > -0.02f) wallList.add(sinY to { drawSideWall(-hw, true) })
         if (-sinY > -0.02f) wallList.add(-sinY to { drawSideWall(hw, false) })
         wallList.sortedBy { it.first }.forEach { it.second() }
+
+        if (cosY > -0.02f) {
+            val balOutZ = hd + 14f
+            val balW = hw + 8f
+            drawPolygon(
+                listOf(p(-balW, -46f, hd), p(balW, -46f, hd), p(balW, -46f, balOutZ), p(-balW, -46f, balOutZ)),
+                Color(0xFF4E3422),
+            )
+            var bx = -balW + 6f
+            while (bx <= balW - 6f) {
+                val bBot = p(bx, -46f, balOutZ)
+                val bTop = p(bx, -61f, balOutZ)
+                drawLine(Color(0xFF4E3422), Offset(bBot.x, bBot.y), Offset(bTop.x, bTop.y), strokeWidth = 3f)
+                bx += 14f
+            }
+            val railL = p(-balW, -62f, balOutZ)
+            val railR = p(balW, -62f, balOutZ)
+            drawLine(Color(0xFF4E3422), Offset(railL.x, railL.y), Offset(railR.x, railR.y), strokeWidth = 4f)
+            val snowL = p(-balW, -64.5f, balOutZ)
+            val snowR = p(balW, -64.5f, balOutZ)
+            drawLine(Color(0xFFEEF7FF), Offset(snowL.x, snowL.y), Offset(snowR.x, snowR.y), strokeWidth = 2.6f)
+        }
 
         fun drawChimney3D() {
             val cx0 = 56f
